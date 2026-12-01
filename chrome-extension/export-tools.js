@@ -41,7 +41,7 @@
       id: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`,
       at: new Date().toISOString(),
       name: safeLabel(input.name, "Model"),
-      platform: input.platform === "meshy" ? "meshy" : "tripo",
+      platform: input.platform === "local" ? "local" : input.platform === "meshy" ? "meshy" : "tripo",
       format: input.format,
       fileName: safeLabel(input.fileName, "model"),
       bytes: Math.max(0, Math.floor(Number(input.bytes) || 0)),
@@ -90,7 +90,7 @@
     const warnings = [];
     const errors = [];
     if (!FORMATS.has(format)) errors.push("Unsupported export format.");
-    if (format === "fbx" && platform === "meshy") {
+    if (format === "fbx" && platform !== "tripo") {
       errors.push("FBX is only available for Tripo projects.");
     }
     if (format === "fbx") {

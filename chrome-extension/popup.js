@@ -1,3 +1,9 @@
+const workspaceMode = new URLSearchParams(location.search).get("workspace") === "1";
+const localFiles = new Map();
+const localTools = document.getElementById("local-tools");
+const localInput = document.getElementById("local-files");
+const localClear = document.getElementById("local-clear");
+const localDrop = document.getElementById("local-drop");
 const linksList = document.getElementById("links");
 const modelCount = document.getElementById("model-count");
 const baseNameInput = document.getElementById("base-name");
@@ -99,7 +105,7 @@ const FORMAT_SAVE = {
 
 const MODEL_GLYPH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 7.5 12 12 4 7.5Z" fill="currentColor"/><path d="M4 9 11 13v8L4 17Z" fill="currentColor" opacity=".55"/><path d="M20 9 13 13v8l7-4Z" fill="currentColor" opacity=".8"/></svg>';
 
-const PREFS_KEY = "meshport/preferences";
+const PREFS_KEY = workspaceMode ? "meshport/workspace-preferences" : "meshport/preferences";
 const SETTINGS_KEY = "meshport/settings/v1";
 const THUMB_KEY = "meshport/thumbnails/v1";
 const THUMB_LIMIT = 24;
@@ -207,7 +213,7 @@ function recordCompletedExport(entry, format, fileName, bytes) {
   try {
     MeshportExportTools.recordExport(localStorage, {
       name: entryTitle(entry),
-      platform: entry.kind === "meshy" ? "meshy" : "tripo",
+      platform: entry.kind === "local" ? "local" : entry.kind === "meshy" ? "meshy" : "tripo",
       format,
       fileName,
       bytes,
@@ -388,7 +394,7 @@ function restoreSelection(entries) {
 }
 
 const PLATFORM_KEY = "meshport/platform";
-let platform = loadPlatform();
+let platform = workspaceMode ? "local" : loadPlatform();
 
 function loadPlatform() {
   try {
@@ -426,6 +432,7 @@ function baseNameFromEntry(entry) {
 }
 
 function entryMeta(entry) {
+  if (entry.kind === "local") return "Local GLB · " + formatBytes(entry.size);
   if (entry.kind === "meshy") {
     const tris = Number(entry.counts?.triangles) || 0;
     if (!tris) return "Meshy";
@@ -475,6 +482,13 @@ async function generateThumbnail(entry, card, token, key) {
   if (token !== scanToken || !card.isConnected) return;
 
   try {
+    if (entry.kind === "local") {
+      const buffer = await fetchEntryBuffer(entry);
+      if (token !== scanToken || !card.isConnected) return;
+      const response = await askSandbox({ type: "thumbnail", key: entryKey(entry), buffer }, 30000);
+      if (token === scanToken && card.isConnected) setThumbnail(card, response.thumbnail);
+      return;
+    }
     if (entry.kind === "meshy") {
       // Meshy serves a finished render for each library model. Grab it
       // instead of decoding the whole GLB for a picture.
@@ -535,9 +549,11 @@ function updateActionState() {
 function syncBusyUi() {
   const active = busy || scanning;
   scanButton.disabled = active;
+  localInput.disabled = active || queueRunning;
+  localClear.disabled = active || queueRunning;
   baseNameInput.disabled = active;
   formatInputs.forEach((input) => {
-    input.disabled = active;
+    input.disabled = active || (workspaceMode && input.value === "fbx");
   });
   progress.hidden = !active;
   updateActionState();
@@ -1273,13 +1289,14 @@ function renderModels() {
     icon.className = "empty-icon";
     icon.innerHTML = MODEL_GLYPH;
     const text = document.createElement("p");
-    text.textContent = "No model found. Reload the Tripo tab so Meshport can read your library.";
+    text.textContent = workspaceMode ? "Import a GLB file to inspect, preview and export it." : "No model found. Reload the Tripo tab so Meshport can read your library.";
     const reload = document.createElement("button");
     reload.type = "button";
     reload.className = "empty-reload";
     reload.dataset.action = "reload-tab";
     reload.textContent = "Reload tab";
-    empty.append(icon, text, reload);
+    empty.append(icon, text);
+    if (!workspaceMode) empty.append(reload);
     linksList.append(empty);
     updateActionState();
     updateSelectionUi();
@@ -1684,6 +1701,11 @@ async function fetchMeshyGlb(entry, allowRefresh = true) {
 // which Tripo file is trusted.
 async function fetchEntryBuffer(entry, options = {}) {
   if (!entry) throw new Error("No model selected.");
+  if (entry.kind === "local") {
+    const file = localFiles.get(entry.projectId);
+    if (!file) throw new Error("This file is no longer loaded. Import it again.");
+    return MeshportLocalSource.readGlbFile(file);
+  }
   if (entry.kind === "meshy") {
     logDownload("download-start", {
       projectId: entry.projectId,
@@ -1834,8 +1856,8 @@ async function runSandboxJob(request, fallbackUrl, entry = null) {
   }
 }
 
-function convertEntry(entry, key, format, buffer, baseName) {
-  const png = (format === "obj" || format === "gltf") && pngCheckbox.checked;
+function convertEntry(entry, key, format, buffer, baseName, convertPng = pngCheckbox.checked) {
+  const png = (format === "obj" || format === "gltf") && convertPng;
   return runSandboxJob({
     type: "convert",
     key,
@@ -1870,7 +1892,7 @@ function renderDiagnostics() {
   diagnosticsBox.hidden = !selectedEntry;
   if (!selectedEntry) return;
   const { warnings, errors } = MeshportExportTools.diagnostics(
-    currentFormat(), selectedEntry.kind === "meshy" ? "meshy" : "tripo", lastStats,
+    currentFormat(), selectedEntry.kind === "local" ? "local" : selectedEntry.kind === "meshy" ? "meshy" : "tripo", lastStats,
   );
   const items = [
     ...errors.map((text) => ({ text, level: "error" })),
@@ -1891,7 +1913,7 @@ function renderDiagnostics() {
 /** Validate decoded geometry before any conversion or file download. */
 function assertCompatible(format, entry, stats) {
   const { errors } = MeshportExportTools.diagnostics(
-    format, entry.kind === "meshy" ? "meshy" : "tripo", stats,
+    format, entry.kind === "local" ? "local" : entry.kind === "meshy" ? "meshy" : "tripo", stats,
   );
   if (errors.length) throw new Error(errors.join(" "));
 }
@@ -2001,7 +2023,7 @@ function updateFormatUi() {
 
 // Platform state. Each platform keeps its own last list, so switching the
 // source never carries a Meshy card into Tripo or the other way around.
-const entriesByPlatform = { tripo: [], meshy: [] };
+const entriesByPlatform = { tripo: [], meshy: [], local: [] };
 
 function renderMeshyEmpty(message) {
   scanToken += 1; // an in-flight Tripo scan must not overwrite this view
@@ -2043,6 +2065,10 @@ function renderPlatformView() {
     button.setAttribute("aria-pressed", String(name === platform));
   }
   const list = entriesByPlatform[platform];
+  if (workspaceMode) {
+    fillLinks(list);
+    return;
+  }
   if (platform === "meshy") {
     if (list.length) {
       fillLinks(list);
@@ -2183,6 +2209,10 @@ async function scanMeshy() {
 }
 
 async function scan() {
+  if (workspaceMode) {
+    renderPlatformView();
+    return;
+  }
   if (platform === "meshy") return scanMeshy();
   const runId = ++scanRunId;
   scanButton.classList.add("spinning");
@@ -2284,6 +2314,7 @@ async function reloadActiveTab() {
 scanButton.addEventListener("click", scan);
 
 function setFormat(value) {
+  if (workspaceMode && value === "fbx") value = "glb";
   const input = formatInputs.find((entry) => entry.value === value);
   if (!input) return;
   input.checked = true;
@@ -2603,7 +2634,7 @@ async function runQueueItem(item, { setDetail }) {
   const inspected = await inspectModel(entry, entryKey(entry), buffer);
   assertCompatible(format, entry, inspected.stats);
   setDetail(FORMAT_PROGRESS[format] || "Converting...");
-  const response = await convertEntry(entry, entryKey(entry), format, null, baseName);
+  const response = await convertEntry(entry, entryKey(entry), format, null, baseName, item.png);
   const { result } = response;
   item.savedAs = result.fileName;
   setDetail(FORMAT_SAVE[format] || "Saving file...");
@@ -2626,7 +2657,7 @@ function queueItemNode(item) {
   const source = document.createElement("span");
   source.className = "queue-source";
   source.dataset.platform = item.platform;
-  source.textContent = item.platform === "meshy" ? "Meshy" : "Tripo";
+  source.textContent = item.platform === "local" ? "Local" : item.platform === "meshy" ? "Meshy" : "Tripo";
   head.append(name, source);
 
   const line = document.createElement("div");
@@ -2726,13 +2757,14 @@ function renderQueue() {
   queueWasRunning = snapshot.running;
   if (queueRunning !== snapshot.running) {
     queueRunning = snapshot.running;
-    updateActionState();
+    syncBusyUi();
   }
 
   if (!snapshot.items.length) batchNames = new Set();
 }
 
 function saveQueueState(items) {
+  if (workspaceMode) return;
   try {
     chrome.storage.session.set({ [QUEUE_STORAGE_KEY]: items }).catch(() => {});
   } catch {
@@ -2741,6 +2773,7 @@ function saveQueueState(items) {
 }
 
 async function loadQueueState() {
+  if (workspaceMode) return [];
   try {
     const stored = await chrome.storage.session.get(QUEUE_STORAGE_KEY);
     const items = stored?.[QUEUE_STORAGE_KEY];
@@ -2776,8 +2809,9 @@ function exportSelection() {
     entry,
     key: entryKey(entry),
     name: entryTitle(entry),
-    platform: entry.kind === "meshy" ? "meshy" : "tripo",
+    platform: entry.kind === "local" ? "local" : entry.kind === "meshy" ? "meshy" : "tripo",
     format,
+    png: pngCheckbox.checked,
   })));
   if (!added) {
     setStatus("Those models are already queued.", "idle");
@@ -2911,6 +2945,26 @@ convertButton.addEventListener("click", async () => {
   }
 });
 
+async function importLocalFiles(files) {
+  if (busy || queueRunning) return;
+  const accepted = [];
+  let rejected = 0;
+  setBusy(true, "Checking files...");
+  try {
+    for (const file of files) {
+      try {
+        await MeshportLocalSource.validateGlbFile(file);
+        const id = "local:" + crypto.randomUUID();
+        localFiles.set(id, file);
+        accepted.push({ kind: "local", projectId: id, name: file.name.replace(/\.glb$/i, ""), size: file.size, capturedAt: file.lastModified });
+      } catch { rejected += 1; }
+    }
+    entriesByPlatform.local.push(...accepted);
+    renderPlatformView();
+    setStatus(accepted.length + " GLB file(s) imported." + (rejected ? " " + rejected + " rejected (invalid GLB or over 512 MB)." : ""), rejected ? "error" : "ok");
+  } finally { setBusy(false); }
+}
+
 const preferences = loadPreferences();
 populatePresets();
 setFormat(preferences.format || "stl");
@@ -2938,6 +2992,40 @@ loadQueueState().then((stored) => {
   renderQueue();
 });
 
+if (workspaceMode) {
+  document.body.classList.add("workspace-mode");
+  document.getElementById("platforms").hidden = true;
+  scanButton.hidden = true;
+  localTools.hidden = false;
+  for (const input of [...formatInputs, ...defaultFormatInputs]) {
+    if (input.value === "fbx") input.closest("label").hidden = true;
+  }
+  localInput.addEventListener("change", () => { importLocalFiles([...localInput.files]); localInput.value = ""; });
+  localDrop.addEventListener("dragover", (event) => event.preventDefault());
+  localDrop.addEventListener("drop", (event) => { event.preventDefault(); importLocalFiles(event.dataTransfer.files); });
+  localClear.addEventListener("click", () => {
+    if (busy || queueRunning || queue.hasWaiting()) return setStatus("Finish the queue before clearing files.", "error");
+    localFiles.clear();
+    entriesByPlatform.local = [];
+    selectedKeys.clear();
+    selectedEntry = null;
+    selectionKey = "";
+    previewEpoch += 1;
+    previewPanel.hidden = true;
+    previewOpen.textContent = "Open preview";
+    previewImage.removeAttribute("src");
+    inspectedKey = "";
+    lastStats = null;
+    renderPlatformView();
+    renderDiagnostics();
+    setStatus("Imported files cleared.", "ok");
+  });
+  MeshportLocalSource.bindRodinForm();
+} else {
+  document.getElementById("open-workspace").addEventListener("click", () => {
+    chrome.tabs.create({ url: chrome.runtime.getURL("popup.html?workspace=1") });
+  });
+}
 showView("export");
 renderPlatformView();
 updateActionState();

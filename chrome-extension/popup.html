@@ -15,7 +15,7 @@
           </span>
           <div class="brand-text">
             <h1>Meshport</h1>
-            <p>Tripo &amp; Meshy exporter</p>
+            <p>3D model exporter</p>
           </div>
         </div>
         <div class="top-actions">
@@ -51,12 +51,29 @@
         </div>
       </header>
 
-      <div class="platforms" role="group" aria-label="Source platform">
+      <div id="platforms" class="platforms" role="group" aria-label="Source platform">
         <button id="platform-tripo" class="platform" type="button" aria-pressed="true">Tripo</button>
         <button id="platform-meshy" class="platform" type="button" aria-pressed="false">Meshy</button>
+        <button id="open-workspace" class="platform" type="button">Workspace ↗</button>
       </div>
 
       <div id="view-export" class="view">
+        <section id="local-tools" class="export-tools" hidden>
+          <div class="section-head"><h2>Import models</h2><button id="local-clear" class="link-button" type="button">Clear files</button></div>
+          <label id="local-drop" class="local-drop" for="local-files"><strong>Choose or drop GLB files</strong><span>Multiple files · up to 512 MB each · processed locally</span></label>
+          <input id="local-files" type="file" accept=".glb,model/gltf-binary" multiple>
+          <details class="provider-tools"><summary>Other 3D platforms</summary>
+            <p>Download your GLB from <a href="https://hyper3d.ai/" target="_blank" rel="noreferrer">Hyper3D Rodin</a> or <a href="https://www.sloyd.ai/" target="_blank" rel="noreferrer">Sloyd</a>, then import it here.</p>
+            <form id="rodin-form">
+              <h2>Rodin API results</h2>
+              <p>For completed tasks from your own API account. Your key is used only for this request and is never saved.</p>
+              <label for="rodin-key">API key</label><input id="rodin-key" type="password" autocomplete="off" required>
+              <label for="rodin-id">Task UUID</label><input id="rodin-id" type="text" autocomplete="off" required placeholder="Task UUID from generation response">
+              <button id="rodin-fetch" class="ghost" type="submit">Find completed results</button>
+              <p id="rodin-status" role="status"></p><ul id="rodin-results" class="queue"></ul>
+            </form>
+          </details>
+        </section>
         <section>
           <div class="section-head">
             <h2>Models</h2>
@@ -257,7 +274,7 @@
           <div class="about-brand">
             <img class="about-mark" src="icons/m-mark.png" alt="" width="44" height="44">
             <div class="about-text">
-              <p class="about-name">Meshport <span id="version">0.6.0</span></p>
+              <p class="about-name">Meshport <span id="version">1.0.0</span></p>
               <p class="about-by">Built by <a href="https://github.com/kaikochumi" target="_blank" rel="noreferrer">@kaikochumi</a></p>
             </div>
           </div>
@@ -283,7 +300,7 @@
           <ul id="queue-list" class="queue" aria-label="Export queue"></ul>
           <p id="queue-empty" class="empty">Select models in the library and press Export.</p>
         </section>
-        <p class="queue-note">The queue exports one model at a time. Keep the popup open while it runs.</p>
+        <p class="queue-note">The queue exports one model at a time. Keep Meshport open while it runs.</p>
       </div>
 
       <div id="view-history" class="view" hidden>
@@ -303,6 +320,7 @@
     <script src="library-filter.js"></script>
     <script src="export-queue.js"></script>
     <script src="export-tools.js"></script>
+    <script src="local-source.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>

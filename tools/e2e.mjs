@@ -910,11 +910,34 @@ await page.evaluate(() => {
 });
 await shot("10-empty-library");
 
+// Import a real meshopt GLB in the dedicated workspace, then export it.
+await page.goto("chrome-extension://" + extensionId + "/popup.html?workspace=1", { waitUntil: "load" });
+await page.waitForSelector(".workspace-mode");
+if (await page.evaluate(() => [document.getElementById("platforms"), document.getElementById("scan"), ...document.querySelectorAll('input[value="fbx"]')].map((el) => el.closest("label") || el).some((el) => getComputedStyle(el).display !== "none"))) problems.push("workspace shows unsupported platform or FBX controls");
+const fixtureInput = await page.$("#local-files");
+await fixtureInput.uploadFile(fileURLToPath(new URL("../test/fixtures/cube-meshopt.glb", import.meta.url)), fileURLToPath(new URL("../test/fixtures/cube.glb", import.meta.url)));
+await page.waitForFunction(() => document.querySelectorAll(".model-row").length === 2, { timeout: 10000 });
+await page.click("#inspect");
+await page.waitForFunction(() => document.getElementById("status").textContent.includes("12 triangles"), { timeout: 20000 });
+await page.click("#preview-open");
+await page.waitForFunction(() => document.getElementById("preview-image").src.startsWith("data:image/"), { timeout: 20000 });
+await shot("11-workspace");
+await page.click("input[name=format][value=stl]");
+await page.click("#select-all");
+await page.click("#export-selected");
+await page.waitForFunction(() => document.querySelectorAll("#queue-list .queue-item[data-status=completed]").length === 2, { timeout: 30000 });
+const localHistory = await page.evaluate(() => JSON.parse(localStorage.getItem("meshport/export-history/v1") || "[]"));
+if (localHistory.filter((item) => item.platform === "local").length !== 2) problems.push("workspace history missing local exports");
+await page.click("#view-queue-toggle");
+await page.click("#local-clear");
+if (await page.evaluate(() => document.querySelectorAll(".model-row").length)) problems.push("workspace files did not clear");
+console.log("workspace: two GLBs imported, inspected, previewed, converted, and cleared");
+
 if (problems.length) {
   console.log("FAIL:", problems);
   process.exitCode = 1;
 } else {
-  console.log("PASS: platform switch, Meshy batch, and the queued Tripo batch all behave");
+  console.log("PASS: platform switching, Tripo/Meshy batches, and the local workspace");
 }
 
 await browser.close();

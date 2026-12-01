@@ -2,6 +2,21 @@
 
 All notable changes to Meshport are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.0.0] - 2026-11-30
+
+### Added
+
+- Dedicated Workspace tab for inspecting, previewing and converting multiple local GLB files, including models exported from Rodin and Sloyd.
+- Optional Rodin API integration to retrieve downloads for completed tasks from your own account, without retaining the key.
+- File header and size validation before local imports enter the conversion queue.
+- Local-source metadata in export history and queue labels.
+
+### Fixed
+
+- Batch items keep their PNG conversion setting when queued, including after a popup reload.
+- Local files have their own tab-scoped queue and do not interfere with Tripo or Meshy exports.
+- Release notes use the matching changelog instead of a hard-coded previous-version summary.
+
 ## [0.6.0] - 2026-11-23
 
 ### Added
@@ -81,6 +96,7 @@ All notable changes to Meshport are documented here. The format follows [Keep a 
 - Content-verified downloads: every GLB is probed for the ids Tripo embeds inside the file, so a preview of another asset never wins.
 - Settings tab with a download subfolder, an ask-where-to-save switch, and a default format.
 
+[1.0.0]: https://github.com/kaikochumi/meshport/compare/v0.6.0...v1.0.0
 [0.6.0]: https://github.com/kaikochumi/meshport/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/kaikochumi/meshport/releases/tag/v0.5.0
 [0.4.0]: https://github.com/kaikochumi/meshport/releases/tag/v0.4.0

@@ -7,10 +7,10 @@
 <p align="center">
   <a href="#license"><img src="https://img.shields.io/badge/license-MIT-c9f75a?style=flat" alt="MIT license"></a>
   <a href="https://github.com/kaikochumi/meshport/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/kaikochumi/meshport/test.yml?branch=main&label=tests&color=c9f75a&style=flat" alt="Tests"></a>
-  <img src="https://img.shields.io/badge/version-0.6.0-111318?style=flat" alt="Version 0.6.0">
+  <img src="https://img.shields.io/badge/version-1.0.0-111318?style=flat" alt="Version 1.0.0">
 </p>
 
-Meshport is a browser extension that exports models from Tripo Studio and Meshy. It reads the library already loaded in your browser session: your whole Tripo library or the models in your Meshy workspace. Search the list, tick several models, and queue a batch as STL, OBJ, glTF, GLB, FBX, or a zip of textures. The conversion runs in your browser, it never calls a paid export API, and your models never leave it.
+Meshport is a browser extension that exports models from Tripo Studio and Meshy and converts local GLB models from other sources. It reads the library already loaded in your browser session: your whole Tripo library or the models in your Meshy workspace. Search the list, tick several models, and queue a batch as STL, OBJ, glTF, GLB, FBX, or a zip of textures. The conversion runs in your browser, it never calls a paid export API, and your models never leave it.
 
 | | [Tripo Studio](https://studio.tripo3d.ai) | [Meshy](https://www.meshy.ai) |
 | --- | --- | --- |
@@ -26,6 +26,14 @@ Tripo serves models with `EXT_meshopt_compression` and `KHR_mesh_quantization`, 
 </p>
 
 ## Features
+
+### Local workspace and additional platforms
+
+- Open **Workspace** from the toolbar popup to convert files in a dedicated browser tab. Import one or more GLB files, inspect their geometry and textures, rotate the preview, and export individually or in a batch.
+- Use the official GLB export on [Hyper3D Rodin](https://hyper3d.ai/) or [Sloyd](https://www.sloyd.ai/), then import the files into Workspace.
+- The optional Rodin API results form retrieves downloadable files for a completed task UUID using your own API key and the [official download endpoint](https://docs.hyper3d.ai/en/api-specification/download-results). It requires Rodin API access and task ownership. The key is cleared from the input on submission and is never saved by Meshport. Download a GLB result, then import it for conversion.
+- Imported files and the Workspace queue are retained only while that tab is open. They do not enter the Tripo/Meshy queue. The shared export history records completed conversions as metadata.
+- Workspace supports STL, OBJ, glTF, GLB and textures. Native FBX remains available only for Tripo.
 
 The source switch at the top of the popup chooses between Tripo and Meshy. Each side keeps its own scan, selection, and colors, so switching never mixes one platform's models into the other.
 
@@ -135,7 +143,7 @@ Tripo signs model links and they expire after a few minutes, so Meshport starts 
 ## Privacy
 
 - Everything runs in the extension. Models and textures never leave the browser.
-- Meshport uses the Tripo and Meshy sessions already active in your browser and contacts only their hosts to read your library and download the files. It does not read your password or store a token.
+- Meshport uses your existing Tripo and Meshy sessions to read your library and download files. For the optional Rodin form, it requests access to the official API only when you submit your own key and task UUID. Meshport does not store that key. Local GLB conversion requires no network access.
 - Export history stores file metadata locally. It does not keep model files or signed download URLs. Large downloads and ZIP contents have safety limits to avoid exhausting browser memory.
 - Download only models you have the right to use.
 
@@ -164,7 +172,7 @@ npm install
 npm test
 ```
 
-The suite covers the GLB parser, texture extraction, OBJ and MTL output, the zip writer, the glTF package builder, the meshopt decode path, library card parsing, model file detection, the export queue state machine, library search and sorting, export presets, history, and compatibility checks. It runs against `test/fixtures/cube-meshopt.glb`, a cube compressed with `gltfpack -cc`.
+The suite covers local GLB validation, Rodin result parsing, queue options, the GLB parser, texture extraction, OBJ and MTL output, the zip writer, the glTF package builder, the meshopt decode path, library card parsing, model file detection, the export queue state machine, library search and sorting, export presets, history, and compatibility checks. It runs against `test/fixtures/cube-meshopt.glb`, a cube compressed with `gltfpack -cc`.
 
 `npm run test:e2e` drives a real browser through both platforms: the Tripo library, the Meshy library scan against a direct list with no signed links, the round trip, a Meshy batch of models that were never opened, a linkless Meshy model kept out of the selection, and a queued Tripo batch with search, multi-select, sorting, queue persistence, interrupted-item restore, and the new export controls. The browser test also runs on Windows in GitHub Actions. It looks for Edge in the standard install location; set `MESHPORT_EDGE_PATH` when it lives elsewhere.
 

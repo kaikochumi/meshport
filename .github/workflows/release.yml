@@ -31,9 +31,7 @@ jobs:
               raise SystemExit(f"Missing changelog entry for {tag}")
 
           notes = (
-              f"Meshport {version} adds export presets, an interactive 3D preview, "
-              "and local download history, with improvements to library loading "
-              "and large-file handling.\n\n"
+              f"Meshport {version}\n\n"
               f"## Changes\n\n{match.group(1).strip()}\n\n"
               "## Install or update\n\n"
               f"1. Download `meshport-{tag}.zip` from the assets below and extract it.\n"
