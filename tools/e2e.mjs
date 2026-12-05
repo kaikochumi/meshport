@@ -461,8 +461,13 @@ if (!(await page.evaluate(() => document.getElementById("preview-panel").hidden)
 }
 await shot("02b-preview");
 
-// Restore the original format for the existing STL batch assertions.
-await page.select("#preset-select", "print");
+// Save a Tripo-only preset and verify the fallback when switching platforms.
+await page.select("#preset-select", "native");
+const fbxPreset = await page.evaluate(() => {
+  document.getElementById("preset-name").value = "Tripo original";
+  document.getElementById("preset-save").click();
+  return document.getElementById("preset-select").value;
+});
 
 // Switching to Meshy lists the whole library, not just the open model: two
 // cards with real names, triangle counts, and the theme melts to violet.
@@ -514,15 +519,38 @@ const convertOnMeshy = await page.evaluate(
 if (convertOnMeshy !== "rgb(177, 140, 255)")
   problems.push(`convert button on meshy ${convertOnMeshy}`);
 
-// FBX needs the file Tripo stores natively, so Meshy says so instead of
-// trying and failing.
-await page.evaluate(() =>
-  document.querySelector('input[name="format"][value="fbx"]').closest("label").click(),
-);
-await page.click("#convert");
-await new Promise((resolve) => setTimeout(resolve, 100));
-now = await state();
-if (!now.status.includes("FBX is Tripo-only")) problems.push(`fbx gate: ${now.status}`);
+const meshyFormats = await page.evaluate(() => ({
+  hidden: [...document.querySelectorAll('input[value="fbx"]')].every(
+    (input) => input.disabled && input.closest("label").hidden && !input.checked,
+  ),
+  format: document.querySelector('input[name="format"]:checked').value,
+  defaultFormat: document.querySelector('input[name="default-format"]:checked').value,
+  presets: [...document.getElementById("preset-select").options].map((option) => option.value),
+  description: document.getElementById("format-description").textContent,
+  button: document.getElementById("convert").textContent,
+}));
+if (
+  !meshyFormats.hidden ||
+  meshyFormats.format !== "stl" ||
+  meshyFormats.defaultFormat !== "stl" ||
+  meshyFormats.presets.includes("native") ||
+  meshyFormats.presets.includes(fbxPreset) ||
+  !meshyFormats.description.includes("3D printing") ||
+  meshyFormats.button !== "Download STL"
+) {
+  problems.push(`Meshy formats: ${JSON.stringify(meshyFormats)}`);
+}
+await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+const reducedMotion = await page.evaluate(() => {
+  const card = document.querySelector(".model");
+  const selected = document.querySelector(".format input:checked + .format-body");
+  return (
+    parseFloat(getComputedStyle(card).animationDuration) <= 0.001 &&
+    parseFloat(getComputedStyle(selected, "::after").transitionDuration) <= 0.001
+  );
+});
+if (!reducedMotion) problems.push("Reduced motion did not disable popup animations");
+await page.emulateMediaFeatures([]);
 
 // Back to Tripo: same cards, same selection, and the theme melts back to lime.
 await page.click("#platform-tripo");
@@ -555,12 +583,43 @@ if (
   problems.push("file name did not survive the round trip");
 }
 
+const tripoFormats = await page.evaluate(
+  (customId) => ({
+    visible: [...document.querySelectorAll('input[value="fbx"]')].every(
+      (input) => !input.disabled && !input.closest("label").hidden,
+    ),
+    presets: [...document.getElementById("preset-select").options].map((option) => option.value),
+    custom: MeshportExportTools.presets(localStorage).some((preset) => preset.id === customId),
+  }),
+  fbxPreset,
+);
+if (
+  !tripoFormats.visible ||
+  !tripoFormats.presets.includes("native") ||
+  !tripoFormats.presets.includes(fbxPreset) ||
+  !tripoFormats.custom
+) {
+  problems.push(`Tripo formats: ${JSON.stringify(tripoFormats)}`);
+}
+await page.select("#preset-select", fbxPreset);
+await page.evaluate(() => document.getElementById("preset-delete").click());
+await page.select("#preset-select", "print");
+
 // Reload while on Meshy: the popup rescans the whole library on its own, no
 // manual step needed.
 await page.click("#platform-meshy");
 await waitMeshyCard();
+await page.evaluate(() => {
+  localStorage.setItem("meshport/preferences", JSON.stringify({ format: "fbx", png: false }));
+});
 await page.reload({ waitUntil: "load" });
 await waitMeshyCard();
+const restoredFormat = await page.evaluate(() => ({
+  selected: document.querySelector('input[name="format"]:checked').value,
+  stored: JSON.parse(localStorage.getItem("meshport/preferences")).format,
+}));
+if (restoredFormat.selected !== "stl" || restoredFormat.stored !== "stl")
+  problems.push(`Meshy restored unsupported format: ${JSON.stringify(restoredFormat)}`);
 now = await state();
 console.log("reload on meshy:", now);
 if (now.cards !== 3) problems.push("meshy cards after reload");
@@ -687,8 +746,6 @@ const setSearch = (value) =>
     input.value = query;
     input.dispatchEvent(new Event("input", { bubbles: true }));
   }, value);
-const firstName = () =>
-  page.evaluate(() => document.querySelector(".model-name")?.textContent || "");
 
 const toolsVisible = await page.evaluate(() => ({
   tools: !document.getElementById("library-tools").hidden,
@@ -933,6 +990,8 @@ await page.click("#view-toggle");
 const settingsShown = await page.evaluate(() => !document.getElementById("view-settings").hidden);
 const gearLabel = await page.evaluate(() => document.getElementById("view-toggle").title);
 await shot("08-settings");
+await page.$eval("#reset-settings", (button) => button.scrollIntoView({ block: "center" }));
+await shot("08b-settings-bottom");
 await page.click("#view-toggle");
 const exportShown = await page.evaluate(() => !document.getElementById("view-export").hidden);
 if (!settingsShown) problems.push("gear did not open settings");
@@ -1108,12 +1167,18 @@ const settingsAudit = await page.evaluate(() => ({
   hidden: document.getElementById("folder-field").hidden,
   path: document.getElementById("path-preview").textContent,
   format: document.querySelector('input[name="format"]:checked').value,
+  description: document.getElementById("settings-format-description").textContent,
+  feedback: document.getElementById("settings-feedback-text").textContent,
+  downloadsVisible: document.getElementById("open-downloads").getBoundingClientRect().width > 0,
 }));
 if (
   !settingsAudit.ask ||
   !settingsAudit.hidden ||
   settingsAudit.path !== "Downloads/Audit/Models/model.glb" ||
-  settingsAudit.format !== "obj"
+  settingsAudit.format !== "obj" ||
+  !settingsAudit.description.includes("OBJ mesh") ||
+  settingsAudit.feedback !== "Preference saved" ||
+  !settingsAudit.downloadsVisible
 ) {
   problems.push(`settings controls ${JSON.stringify(settingsAudit)}`);
 }
@@ -1137,13 +1202,21 @@ await page.evaluate(() => {
   document.getElementById("view-toggle").click();
   document.getElementById("reset-settings").click();
 });
+await shot("08c-settings-meshy");
 const reset = await page.evaluate(() => ({
   ask: document.getElementById("ask-save").checked,
   folder: document.getElementById("subfolder").value,
   format: document.querySelector('input[name="format"]:checked').value,
   png: document.getElementById("png").checked,
+  feedback: document.getElementById("maintenance-feedback").textContent,
 }));
-if (reset.ask || reset.folder !== "Meshport" || reset.format !== "stl" || !reset.png)
+if (
+  reset.ask ||
+  reset.folder !== "Meshport" ||
+  reset.format !== "stl" ||
+  !reset.png ||
+  reset.feedback !== "Default preferences restored."
+)
   problems.push(`reset settings ${JSON.stringify(reset)}`);
 
 const settingsActions = await page.evaluate(() => {
@@ -1166,9 +1239,17 @@ const settingsActions = await page.evaluate(() => {
   } finally {
     chrome.downloads.showDefaultFolder = original;
   }
-  return { cacheCleared, opened };
+  return {
+    cacheCleared,
+    opened,
+    feedback: document.getElementById("maintenance-feedback").textContent,
+  };
 });
-if (!settingsActions.cacheCleared || settingsActions.opened !== 1)
+if (
+  !settingsActions.cacheCleared ||
+  settingsActions.opened !== 1 ||
+  !settingsActions.feedback.includes("Cache cleared")
+)
   problems.push(`settings actions ${JSON.stringify(settingsActions)}`);
 
 await page.evaluate(() => document.getElementById("view-toggle").click());
@@ -1180,6 +1261,7 @@ const presetChecks = await page.evaluate(() => {
   };
   const results = [];
   for (const preset of MeshportExportTools.BUILTIN_PRESETS) {
+    if (preset.format === "fbx" && document.body.dataset.platform === "meshy") continue;
     choose(preset.id);
     results.push({
       id: preset.id,

@@ -238,7 +238,7 @@
           <div class="formats" role="radiogroup" aria-label="Output format">
             <label
               class="format"
-              title="Geometry only. No color or textures. Best for 3D printing."
+              title="Triangle mesh for 3D printing. Colors and textures are not included."
             >
               <input type="radio" name="format" value="stl" checked />
               <span class="format-body">
@@ -248,49 +248,56 @@
             </label>
             <label
               class="format"
-              title="Zipped OBJ with a material file and textures. Opens in most 3D tools."
+              title="ZIP with an OBJ mesh, MTL material file and available textures for 3D editors."
             >
               <input type="radio" name="format" value="obj" />
               <span class="format-body">
                 <strong>OBJ</strong>
-                <small>Mesh + textures</small>
+                <small>OBJ + MTL + maps</small>
               </span>
             </label>
             <label
               class="format"
-              title="Zipped .gltf, .bin and textures. Same data as GLB, split into files."
+              title="ZIP with a .gltf file, binary geometry and separate texture files."
             >
               <input type="radio" name="format" value="gltf" />
               <span class="format-body">
                 <strong>glTF</strong>
-                <small>Separate files</small>
-              </span>
-            </label>
-            <label class="format" title="Single binary file with geometry and textures inside.">
-              <input type="radio" name="format" value="glb" />
-              <span class="format-body">
-                <strong>GLB</strong>
-                <small>Single file</small>
+                <small>Editable files</small>
               </span>
             </label>
             <label
               class="format"
-              title="Tripo's native file, exactly as stored. Keeps quad topology for Blender."
+              title="One decoded GLB file with geometry, materials and embedded textures."
+            >
+              <input type="radio" name="format" value="glb" />
+              <span class="format-body">
+                <strong>GLB</strong>
+                <small>All in one file</small>
+              </span>
+            </label>
+            <label
+              class="format"
+              title="Original file from Tripo. Saved as FBX, GLB or ZIP, depending on what Tripo provides."
             >
               <input type="radio" name="format" value="fbx" />
               <span class="format-body">
                 <strong>FBX</strong>
-                <small>Tripo only</small>
+                <small>Original Tripo file</small>
               </span>
             </label>
-            <label class="format" title="Base color, normal and other maps, without the mesh.">
+            <label
+              class="format"
+              title="ZIP of embedded image maps, such as base color and normals. No mesh."
+            >
               <input type="radio" name="format" value="textures" />
               <span class="format-body">
                 <strong>Textures</strong>
-                <small>Maps in ZIP</small>
+                <small>Image maps only</small>
               </span>
             </label>
           </div>
+          <p id="format-description" class="format-description"></p>
         </section>
 
         <footer>
@@ -343,8 +350,8 @@
 
           <label class="switch-row" id="png-row">
             <span class="switch-text">
-              <strong>Convert other textures to PNG</strong>
-              <small>OBJ and glTF · keeps PNG and JPEG</small>
+              <strong>Convert supported textures to PNG</strong>
+              <small>OBJ and glTF only. Keeps PNG and JPEG.</small>
             </span>
             <input id="png" type="checkbox" checked />
             <span class="switch" aria-hidden="true"></span>
@@ -389,68 +396,144 @@
       </div>
 
       <div id="view-settings" class="view" hidden>
+        <div class="settings-intro">
+          <div>
+            <h2>Settings</h2>
+            <p>Downloads, formats and local data.</p>
+          </div>
+          <span class="settings-saved" id="settings-feedback" role="status">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 10 4 4 8-8" /></svg>
+            <span id="settings-feedback-text">Auto-save on</span>
+          </span>
+        </div>
+
         <section class="setting">
-          <div class="section-head">
-            <h2>Save location</h2>
+          <div class="settings-heading">
+            <span class="settings-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10H3z" />
+                <path d="M12 10v6m-3-3 3 3 3-3" />
+              </svg>
+            </span>
+            <div>
+              <h2>Downloads</h2>
+              <p>Where exported files go</p>
+            </div>
           </div>
           <label class="switch-row" id="ask-save-row">
             <span class="switch-text">
               <strong>Ask where to save</strong>
-              <small>Choose a folder for every download.</small>
+              <small>Show the browser's save dialog each time.</small>
             </span>
             <input id="ask-save" type="checkbox" />
             <span class="switch" aria-hidden="true"></span>
           </label>
           <div class="field folder-block" id="folder-field">
-            <div class="folder-head">
-              <label for="subfolder">Subfolder in Downloads</label>
-              <button id="open-downloads" class="link-button" type="button">Open Downloads</button>
+            <label for="subfolder">Downloads subfolder</label>
+            <div class="settings-folder-input">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10H3z" />
+              </svg>
+              <input
+                id="subfolder"
+                type="text"
+                placeholder="Downloads root"
+                autocomplete="off"
+                spellcheck="false"
+                aria-describedby="path-preview"
+              />
             </div>
-            <input
-              id="subfolder"
-              type="text"
-              placeholder="Meshport"
-              autocomplete="off"
-              spellcheck="false"
-            />
             <p class="path-preview" id="path-preview">Downloads/Meshport/model.glb</p>
           </div>
-          <p class="hint" id="save-note">Files stay inside Downloads.</p>
+          <div class="settings-download-footer">
+            <p class="hint" id="save-note">Files stay inside Downloads.</p>
+            <button id="open-downloads" class="settings-link" type="button">
+              Open folder <span aria-hidden="true">↗</span>
+            </button>
+          </div>
         </section>
 
         <section class="setting">
-          <div class="section-head">
-            <h2>Default format</h2>
+          <div class="settings-heading">
+            <span class="settings-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="m12 3 9 5-9 5-9-5 9-5zM3 8v8l9 5 9-5V8M12 13v8" />
+              </svg>
+            </span>
+            <div>
+              <h2>Default format</h2>
+              <p>Used when you open the exporter</p>
+            </div>
           </div>
           <div
-            class="chips"
+            class="settings-formats chips"
             id="default-formats"
             role="radiogroup"
             aria-label="Default output format"
           >
             <label class="chip"
               ><input type="radio" name="default-format" value="stl" checked /><span
-                >STL</span
+                ><strong>STL</strong><small>3D printing</small></span
               ></label
             >
             <label class="chip"
-              ><input type="radio" name="default-format" value="obj" /><span>OBJ</span></label
+              ><input type="radio" name="default-format" value="obj" /><span
+                ><strong>OBJ</strong><small>3D editors</small></span
+              ></label
             >
             <label class="chip"
-              ><input type="radio" name="default-format" value="gltf" /><span>glTF</span></label
+              ><input type="radio" name="default-format" value="gltf" /><span
+                ><strong>glTF</strong><small>Separate files</small></span
+              ></label
             >
             <label class="chip"
-              ><input type="radio" name="default-format" value="glb" /><span>GLB</span></label
+              ><input type="radio" name="default-format" value="glb" /><span
+                ><strong>GLB</strong><small>Single file</small></span
+              ></label
             >
             <label class="chip"
-              ><input type="radio" name="default-format" value="fbx" /><span>FBX</span></label
+              ><input type="radio" name="default-format" value="fbx" /><span
+                ><strong>FBX</strong><small>Tripo original</small></span
+              ></label
             >
             <label class="chip"
               ><input type="radio" name="default-format" value="textures" /><span
-                >Textures</span
+                ><strong>Textures</strong><small>Image maps</small></span
               ></label
             >
           </div>
+          <p id="settings-format-description" class="settings-format-description"></p>
+        </section>
+
+        <section class="setting settings-maintenance">
+          <div class="settings-heading">
+            <span class="settings-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M4 7h16M6 7l1 13h10l1-13M9 7V4h6v3M10 11v5m4-5v5" />
+              </svg>
+            </span>
+            <div>
+              <h2>Maintenance</h2>
+              <p>Manage local preferences and previews</p>
+            </div>
+          </div>
+          <div class="settings-action-row">
+            <div>
+              <strong>Preview cache</strong>
+              <p id="preview-count" class="about-count">No previews cached</p>
+            </div>
+            <button id="clear-previews" class="settings-button" type="button">Clear cache</button>
+          </div>
+          <div class="settings-action-row">
+            <div>
+              <strong>Restore defaults</strong>
+              <p>Resets export and download preferences.</p>
+            </div>
+            <button id="reset-settings" class="settings-button settings-reset" type="button">
+              Reset
+            </button>
+          </div>
+          <p id="maintenance-feedback" class="maintenance-feedback" role="status" hidden></p>
         </section>
 
         <section class="setting about">
@@ -466,10 +549,13 @@
               </p>
             </div>
           </div>
-          <div class="about-actions">
-            <span id="preview-count" class="about-count">No previews cached</span>
-            <button id="clear-previews" class="link-button" type="button">Clear previews</button>
-            <button id="reset-settings" class="link-button" type="button">Reset settings</button>
+          <div class="settings-about-links">
+            <a href="https://github.com/kaikochumi/meshport#readme" target="_blank" rel="noreferrer"
+              >Documentation <span aria-hidden="true">↗</span></a
+            >
+            <a href="https://github.com/kaikochumi/meshport/issues" target="_blank" rel="noreferrer"
+              >Report a bug <span aria-hidden="true">↗</span></a
+            >
           </div>
         </section>
       </div>

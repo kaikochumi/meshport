@@ -2,6 +2,7 @@ const linksList = document.getElementById("links");
 const modelCount = document.getElementById("model-count");
 const baseNameInput = document.getElementById("base-name");
 const formatInputs = [...document.querySelectorAll('input[name="format"]')];
+const formatDescription = document.getElementById("format-description");
 const pngCheckbox = document.getElementById("png");
 const pngRow = document.getElementById("png-row");
 const scanButton = document.getElementById("scan");
@@ -25,6 +26,10 @@ const folderField = document.getElementById("folder-field");
 const subfolderInput = document.getElementById("subfolder");
 const pathPreview = document.getElementById("path-preview");
 const saveNote = document.getElementById("save-note");
+const settingsFeedback = document.getElementById("settings-feedback");
+const settingsFeedbackText = document.getElementById("settings-feedback-text");
+const settingsFormatDescription = document.getElementById("settings-format-description");
+const maintenanceFeedback = document.getElementById("maintenance-feedback");
 const openDownloadsButton = document.getElementById("open-downloads");
 const clearPreviewsButton = document.getElementById("clear-previews");
 const resetSettingsButton = document.getElementById("reset-settings");
@@ -125,9 +130,9 @@ let thumbnailObserver = null;
 let currentModelEntries = [];
 let capturedModels = [];
 let learnedOperators = {};
-let idleWaiters = [];
+const idleWaiters = [];
 let scanToken = 0;
-let selectedKeys = new Set();
+const selectedKeys = new Set();
 let libraryQuery = "";
 let librarySort = "date";
 let batchNames = new Set();
@@ -369,12 +374,12 @@ const sourceGuides = {
   tripo: {
     title: "Tripo",
     url: "https://studio.tripo3d.ai/",
-    copy: "Sign in to Tripo Studio, open My Assets, then rescan. Select a model and output format to export.",
+    copy: "Open My Assets in Tripo Studio and sign in if needed. Rescan here to find your models.",
   },
   meshy: {
     title: "Meshy",
     url: "https://www.meshy.ai/",
-    copy: "Sign in to Meshy, open your workspace and a finished model, then rescan. Open any model marked as missing a link before exporting it.",
+    copy: "Open your Meshy workspace and rescan. If a model is missing its download link, open it in Meshy first.",
   },
 };
 const PLATFORM_KEY = "meshport/platform";
@@ -528,7 +533,7 @@ function syncBusyUi() {
   scanButton.disabled = active;
   baseNameInput.disabled = active;
   formatInputs.forEach((input) => {
-    input.disabled = active;
+    input.disabled = active || !isFormatAvailable(input.value);
   });
   progress.hidden = !active;
   updateActionState();
@@ -553,6 +558,7 @@ function setScanning(isScanning, text) {
 
 function sanitizeBaseName(value, fallback = "meshport-model") {
   const clean = String(value ?? "")
+    // eslint-disable-next-line no-control-regex -- Strip invalid filename characters.
     .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_")
     .replace(/[. ]+$/g, "")
     .trim();
@@ -621,6 +627,7 @@ function cleanSubfolder(value) {
     .map((part) =>
       part
         .trim()
+        // eslint-disable-next-line no-control-regex -- Strip invalid filename characters.
         .replace(/[<>:"|?*\u0000-\u001f]/g, "")
         .replace(/[. ]+$/, ""),
     )
@@ -632,6 +639,11 @@ function cleanSubfolder(value) {
 function downloadPath(filename) {
   const folder = settings.askSave ? "" : cleanSubfolder(settings.subfolder);
   return folder ? `${folder}/${filename}` : filename;
+}
+
+function showSettingsFeedback(message, tone = "ok") {
+  settingsFeedbackText.textContent = message;
+  settingsFeedback.dataset.tone = tone;
 }
 
 function syncSettingsUi() {
@@ -696,6 +708,8 @@ function showView(name) {
   if (isSettings) {
     updatePathPreview();
     updatePreviewCount();
+    showSettingsFeedback("Auto-save on");
+    maintenanceFeedback.hidden = true;
   }
   if (isQueue) renderQueue();
   if (isHistory) renderHistory();
@@ -1612,7 +1626,9 @@ async function fetchArrayBuffer(url, owner = "Tripo") {
     }
     return output.buffer;
   } catch (error) {
+    // eslint-disable-next-line preserve-caught-error -- Preserve the existing user-facing error.
     if (error.name === "AbortError") throw new Error("Download timed out after 2 minutes.");
+    // eslint-disable-next-line preserve-caught-error -- Preserve the existing user-facing error.
     throw new Error(`Download failed: ${error.message}. Reload the model page and try again.`);
   } finally {
     clearTimeout(timeout);
@@ -1695,6 +1711,7 @@ async function fetchMeshyGlb(entry, allowRefresh = true) {
     setStatus("Refreshing the Meshy link...", "busy");
     const response = await getMeshyUrlResponse(entry.projectId, { fresh: true }).catch(() => null);
     const url = typeof response?.url === "string" ? response.url : "";
+    // eslint-disable-next-line preserve-caught-error -- Preserve the existing user-facing error.
     if (!url) throw new Error("The Meshy link expired. Rescan the Meshy library, then retry.");
     adoptMeshyEntry(entry, url);
     try {
@@ -2051,6 +2068,9 @@ function renderTextures(stats, previews) {
 function updateFormatUi() {
   const format = currentFormat();
   convertButton.textContent = FORMAT_LABELS[format] || "Download";
+  formatDescription.textContent =
+    formatInputs.find((input) => input.value === format)?.closest("label").title || "";
+  settingsFormatDescription.textContent = formatDescription.textContent;
   const pngApplies = format === "obj" || format === "gltf";
   pngCheckbox.disabled = !pngApplies;
   pngRow.classList.toggle("disabled", !pngApplies);
@@ -2093,6 +2113,13 @@ function renderMeshyEmpty(message) {
 
 function renderPlatformView() {
   document.body.dataset.platform = platform;
+  for (const input of [...formatInputs, ...defaultFormatInputs]) {
+    const available = isFormatAvailable(input.value);
+    input.closest("label").hidden = !available;
+    input.disabled = !available || (formatInputs.includes(input) && (busy || scanning));
+  }
+  if (!isFormatAvailable(currentFormat())) setFormat("stl");
+  populatePresets(presetSelect.value);
   for (const [name, button] of Object.entries(platformButtons)) {
     button.setAttribute("aria-pressed", String(name === platform));
   }
@@ -2163,7 +2190,7 @@ platformButtons.meshy.addEventListener("click", () => setPlatform("meshy"));
 // signed GLB link.
 async function sendMeshyMessage(type, payload = {}) {
   const MESHY_TAB_URLS = ["*://*.meshy.ai/*"];
-  let tabs = [];
+  let tabs;
   try {
     tabs = await chrome.tabs.query({ url: MESHY_TAB_URLS });
   } catch {
@@ -2348,11 +2375,15 @@ async function reloadActiveTab() {
 
 scanButton.addEventListener("click", scan);
 
+function isFormatAvailable(value) {
+  return platform !== "meshy" || value !== "fbx";
+}
+
 function setFormat(value) {
-  const input = formatInputs.find((entry) => entry.value === value);
-  if (!input) return;
+  const available = isFormatAvailable(value) && formatInputs.some((input) => input.value === value);
+  const input = formatInputs.find((entry) => entry.value === (available ? value : "stl"));
   input.checked = true;
-  const chip = defaultFormatInputs.find((entry) => entry.value === value);
+  const chip = defaultFormatInputs.find((entry) => entry.value === input.value);
   if (chip) chip.checked = true;
   updateFormatUi();
   renderDiagnostics();
@@ -2370,6 +2401,7 @@ formatInputs.forEach((input) => {
 defaultFormatInputs.forEach((input) => {
   input.addEventListener("change", () => {
     setFormat(input.value);
+    showSettingsFeedback("Format saved");
     presetSelect.value = "";
     presetDelete.hidden = true;
   });
@@ -2378,17 +2410,19 @@ defaultFormatInputs.forEach((input) => {
 function populatePresets(selectedId = "") {
   presetSelect.replaceChildren(new Option("Choose a preset", ""));
   for (const preset of MeshportExportTools.presets(localStorage)) {
-    presetSelect.add(new Option(preset.name, preset.id));
+    if (isFormatAvailable(preset.format)) presetSelect.add(new Option(preset.name, preset.id));
   }
-  presetSelect.value = selectedId;
-  presetDelete.hidden = !selectedId.startsWith("user-");
+  presetSelect.value = [...presetSelect.options].some((option) => option.value === selectedId)
+    ? selectedId
+    : "";
+  presetDelete.hidden = !presetSelect.value.startsWith("user-");
 }
 
 presetSelect.addEventListener("change", () => {
   const preset = MeshportExportTools.presets(localStorage).find(
     (item) => item.id === presetSelect.value,
   );
-  if (preset) {
+  if (preset && isFormatAvailable(preset.format)) {
     setFormat(preset.format);
     pngCheckbox.checked = preset.png;
     savePreferences();
@@ -2493,12 +2527,14 @@ askSaveCheckbox.addEventListener("change", () => {
   settings.askSave = askSaveCheckbox.checked;
   saveSettings();
   syncSettingsUi();
+  showSettingsFeedback("Preference saved");
 });
 
 subfolderInput.addEventListener("input", () => {
   settings.subfolder = cleanSubfolder(subfolderInput.value);
   saveSettings();
   updatePathPreview();
+  showSettingsFeedback("Folder saved");
 });
 
 subfolderInput.addEventListener("blur", () => {
@@ -2509,11 +2545,15 @@ openDownloadsButton.addEventListener("click", () => {
   try {
     chrome.downloads.showDefaultFolder();
   } catch {
-    setStatus("Could not open the Downloads folder.", "error");
+    showSettingsFeedback("Could not open folder", "error");
   }
 });
 
-clearPreviewsButton.addEventListener("click", clearPreviewCache);
+clearPreviewsButton.addEventListener("click", () => {
+  clearPreviewCache();
+  maintenanceFeedback.textContent = "Cache cleared. Previews will rebuild as needed.";
+  maintenanceFeedback.hidden = false;
+});
 
 resetSettingsButton.addEventListener("click", () => {
   settings = { askSave: false, subfolder: "Meshport" };
@@ -2523,6 +2563,8 @@ resetSettingsButton.addEventListener("click", () => {
   presetDelete.hidden = true;
   setFormat("stl");
   syncSettingsUi();
+  maintenanceFeedback.textContent = "Default preferences restored.";
+  maintenanceFeedback.hidden = false;
 });
 
 pngCheckbox.addEventListener("change", () => {
