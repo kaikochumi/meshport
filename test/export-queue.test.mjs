@@ -130,10 +130,8 @@ test("a processing item cannot be cancelled from the state machine", async () =>
 });
 
 test("clearFinished drops completed and cancelled items but keeps failures", async () => {
-  let calls = 0;
   const queue = createExportQueue({
     run: async (item) => {
-      calls += 1;
       if (item.name === "Bad") throw new Error("nope");
     },
   });

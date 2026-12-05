@@ -16,12 +16,15 @@
   ]);
 
   function safeLabel(value, fallback = "") {
-    return String(value || fallback)
-      .replace(/https?:\/\/\S+/gi, "[link]")
-      .replace(/(?:token|signature|api[_-]?key|authorization)=\S+/gi, "[redacted]")
-      .replace(/[\x00-\x1f\x7f]/g, " ")
-      .slice(0, 160)
-      .trim();
+    return (
+      String(value || fallback)
+        .replace(/https?:\/\/\S+/gi, "[link]")
+        .replace(/(?:token|signature|api[_-]?key|authorization)=\S+/gi, "[redacted]")
+        // eslint-disable-next-line no-control-regex -- Strip control characters from stored labels.
+        .replace(/[\x00-\x1f\x7f]/g, " ")
+        .slice(0, 160)
+        .trim()
+    );
   }
 
   function readArray(store, key) {

@@ -37,6 +37,7 @@ async function studioRequest(
     });
   } catch (error) {
     if (error.name === "AbortError") {
+      // eslint-disable-next-line preserve-caught-error -- Preserve the existing user-facing error.
       throw new Error(`Tripo took too long to ${step}.`);
     }
     const network = new Error(`Could not reach Tripo to ${step}. Reload the page and try again.`);
@@ -729,6 +730,7 @@ async function meshyResolveTask(taskId, { fresh = false } = {}) {
     answer = await meshyReadTask(taskId);
   } catch (error) {
     if (/HTTP 401/.test(error.message)) {
+      // eslint-disable-next-line preserve-caught-error -- Preserve the existing user-facing error.
       throw new Error(
         "Meshy did not include a download link for this model. Open it once in the Meshy workspace, then rescan.",
       );
@@ -773,7 +775,7 @@ async function meshyLibrary() {
   // Stamp the attempt, not only the success, so a failing library call cannot
   // be retried on every queued model.
   meshyLibraryAt = Date.now();
-  let fetched = [];
+  const fetched = [];
   let captured = false;
   try {
     // Stop on the last or repeated page, including when the API ignores pageNum.
