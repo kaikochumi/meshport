@@ -8,7 +8,8 @@
   if (window.__meshportMeshyHook) return;
   window.__meshportMeshyHook = true;
 
-  const STATUS_RE = /meshyd-api\/web\/v1\/tasks\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/status/i;
+  const STATUS_RE =
+    /meshyd-api\/web\/v1\/tasks\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/status/i;
   const LIST_RE = /meshyd-api\/web\/v2\/tasks(?:\?|$)/i;
 
   // The workspace often fetches its first list before the content script is
@@ -36,8 +37,16 @@
       // Never let a missing field erase a name, date, count, or signed link
       // captured earlier; only a real value replaces the previous one.
       const next = { ...previous, ...item };
-      for (const key of ["name", "status", "phase", "previewUrl", "modelUrl",
-        "triangleCount", "vertexCount", "createdAt"]) {
+      for (const key of [
+        "name",
+        "status",
+        "phase",
+        "previewUrl",
+        "modelUrl",
+        "triangleCount",
+        "vertexCount",
+        "createdAt",
+      ]) {
         const value = item[key];
         if ((value === "" || value == null || value === 0) && previous?.[key]) {
           next[key] = previous[key];
@@ -90,36 +99,40 @@
         relief: task.result?.relief?.modelUrl,
         animate: task.result?.animate?.actions?.[0]?.animationGlbUrl,
       }[phase];
-      const modelUrl = [
-        phaseUrl,
-        task.result?.autoUv?.modelUrl,
-        task.result?.texture?.modelUrl,
-        task.result?.stylize?.modelUrl,
-        task.result?.generate?.modelUrl,
-        task.result?.face?.modelUrl,
-        task.result?.modelEdit?.modelUrl,
-        task.result?.partSegmentation?.modelUrl,
-        task.result?.relief?.modelUrl,
-        task.result?.animate?.actions?.[0]?.animationGlbUrl,
-        task.result?.modelUrl,
-        task.modelUrl,
-        task.result?.modelUrls?.glb,
-        task.result?.model_urls?.glb,
-        task.modelUrls?.glb,
-        task.model_urls?.glb,
-      ].find((value) => typeof value === "string" && /^https:\/\/assets\.meshy\.ai\//i.test(value)) || "";
+      const modelUrl =
+        [
+          phaseUrl,
+          task.result?.autoUv?.modelUrl,
+          task.result?.texture?.modelUrl,
+          task.result?.stylize?.modelUrl,
+          task.result?.generate?.modelUrl,
+          task.result?.face?.modelUrl,
+          task.result?.modelEdit?.modelUrl,
+          task.result?.partSegmentation?.modelUrl,
+          task.result?.relief?.modelUrl,
+          task.result?.animate?.actions?.[0]?.animationGlbUrl,
+          task.result?.modelUrl,
+          task.modelUrl,
+          task.result?.modelUrls?.glb,
+          task.result?.model_urls?.glb,
+          task.modelUrls?.glb,
+          task.model_urls?.glb,
+        ].find(
+          (value) => typeof value === "string" && /^https:\/\/assets\.meshy\.ai\//i.test(value),
+        ) || "";
       const createdAt = task.createdAt ?? task.created_at ?? 0;
       slim.push({
         id: task.id,
         name: typeof task.name === "string" ? task.name : "",
         status: typeof task.status === "string" ? task.status : "",
         phase: typeof task.phase === "string" ? task.phase : "",
-        previewUrl: [
-          task.result?.previewUrl,
-          task.previewUrl,
-          task.result?.thumbnailUrl,
-          task.thumbnailUrl,
-        ].find((value) => typeof value === "string" && value) || "",
+        previewUrl:
+          [
+            task.result?.previewUrl,
+            task.previewUrl,
+            task.result?.thumbnailUrl,
+            task.thumbnailUrl,
+          ].find((value) => typeof value === "string" && value) || "",
         triangleCount: Number(task.triangleCount ?? task.faceCount ?? task.face_count) || 0,
         vertexCount: Number(task.vertexCount ?? task.vertex_count) || 0,
         createdAt: typeof createdAt === "number" ? createdAt : Date.parse(createdAt) || 0,

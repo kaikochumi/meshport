@@ -2,12 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import "../chrome-extension/export-queue.js";
 
-const {
-  createExportQueue,
-  nextUniqueName,
-  QUEUE_STATES,
-  QUEUE_INTERRUPTED,
-} = globalThis.MeshportExportQueue;
+const { createExportQueue, nextUniqueName, QUEUE_STATES, QUEUE_INTERRUPTED } =
+  globalThis.MeshportExportQueue;
 
 function candidate(name, key = name.toLowerCase()) {
   return { key, name, platform: "tripo", format: "stl", entry: { projectId: key } };
@@ -171,7 +167,11 @@ test("restore turns an interrupted export into failed, never completed", () => {
   assert.equal(snapshot.items[0].savedAs, "one.stl");
   assert.equal(snapshot.items[1].status, QUEUE_STATES.waiting);
   assert.equal(snapshot.items[2].status, QUEUE_STATES.completed);
-  assert.equal(snapshot.items[3].status, QUEUE_STATES.waiting, "unknown states fall back to waiting");
+  assert.equal(
+    snapshot.items[3].status,
+    QUEUE_STATES.waiting,
+    "unknown states fall back to waiting",
+  );
   assert.equal(snapshot.summary.failed, 1);
   assert.equal(snapshot.summary.waiting, 2);
 });

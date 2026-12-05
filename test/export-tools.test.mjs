@@ -3,8 +3,15 @@ import assert from "node:assert/strict";
 import "../chrome-extension/export-tools.js";
 
 const {
-  BUILTIN_PRESETS, HISTORY_LIMIT, history, recordExport, clearHistory,
-  presets, savePreset, removePreset, diagnostics,
+  BUILTIN_PRESETS,
+  HISTORY_LIMIT,
+  history,
+  recordExport,
+  clearHistory,
+  presets,
+  savePreset,
+  removePreset,
+  diagnostics,
 } = globalThis.MeshportExportTools;
 
 function storage() {
@@ -20,8 +27,10 @@ test("presets include six built-in export workflows", () => {
   const all = presets(storage());
   assert.equal(all.length, 6);
   assert.deepEqual(all, BUILTIN_PRESETS);
-  assert.deepEqual(new Set(all.map((item) => item.format)),
-    new Set(["stl", "obj", "gltf", "glb", "fbx", "textures"]));
+  assert.deepEqual(
+    new Set(all.map((item) => item.format)),
+    new Set(["stl", "obj", "gltf", "glb", "fbx", "textures"]),
+  );
 });
 
 test("custom presets preserve settings and can be deleted without changing built-ins", () => {
@@ -49,11 +58,16 @@ test("malformed or edited preset storage is safely ignored", () => {
   const store = storage();
   store.setItem("meshport/export-presets/v1", "not JSON");
   assert.deepEqual(presets(store), BUILTIN_PRESETS);
-  store.setItem("meshport/export-presets/v1", JSON.stringify([
-    null, 4, { id: "print", name: "Overwrite", format: "fbx" },
-    { id: "user-bad", name: "Bad", format: "script" },
-    { id: "user-good", name: "Good", format: "glb", png: true },
-  ]));
+  store.setItem(
+    "meshport/export-presets/v1",
+    JSON.stringify([
+      null,
+      4,
+      { id: "print", name: "Overwrite", format: "fbx" },
+      { id: "user-bad", name: "Bad", format: "script" },
+      { id: "user-good", name: "Good", format: "glb", png: true },
+    ]),
+  );
   assert.equal(presets(store).length, 7);
   assert.equal(presets(store).at(-1).name, "Good");
 });
@@ -73,8 +87,10 @@ test("export history keeps metadata only and redacts signed URLs and tokens", ()
   assert.equal(recorded.bytes, 4096);
   assert.equal(recorded.name, "Chair [link]");
   assert.doesNotMatch(JSON.stringify(history(store)), /secret|private|signedUrl|buffer/);
-  assert.deepEqual(Object.keys(recorded).sort(),
-    ["at", "bytes", "fileName", "format", "id", "name", "platform"].sort());
+  assert.deepEqual(
+    Object.keys(recorded).sort(),
+    ["at", "bytes", "fileName", "format", "id", "name", "platform"].sort(),
+  );
 });
 
 test("history caps at 100 newest records, persists, and can be cleared", () => {
@@ -94,15 +110,24 @@ test("history ignores corrupt storage and non-object entries", () => {
   const store = storage();
   store.setItem("meshport/export-history/v1", "broken");
   assert.deepEqual(history(store), []);
-  store.setItem("meshport/export-history/v1", JSON.stringify([null, false, 1, "text", { name: "ok" }]));
+  store.setItem(
+    "meshport/export-history/v1",
+    JSON.stringify([null, false, 1, "text", { name: "ok" }]),
+  );
   assert.deepEqual(history(store), [{ name: "ok" }]);
 });
 
 test("compatibility diagnostics flag unsupported formats, absent mesh and missing textures", () => {
   assert.match(diagnostics("fbx", "meshy").errors.join(" "), /Tripo/);
   assert.match(diagnostics("unknown", "tripo").errors.join(" "), /Unsupported/);
-  assert.match(diagnostics("stl", "tripo", { triangles: 0, textures: [] }).errors.join(" "), /no triangle/);
-  assert.match(diagnostics("textures", "tripo", { triangles: 1, textures: [] }).errors.join(" "), /no embedded textures/);
+  assert.match(
+    diagnostics("stl", "tripo", { triangles: 0, textures: [] }).errors.join(" "),
+    /no triangle/,
+  );
+  assert.match(
+    diagnostics("textures", "tripo", { triangles: 1, textures: [] }).errors.join(" "),
+    /no embedded textures/,
+  );
 });
 
 test("compatibility diagnostics explain format losses and large meshes", () => {
@@ -110,5 +135,8 @@ test("compatibility diagnostics explain format losses and large meshes", () => {
   assert.match(diagnostics("stl", "tripo", stats).warnings.join(" "), /Colors and textures/);
   assert.match(diagnostics("obj", "tripo", stats).warnings.join(" "), /ZIP/);
   assert.match(diagnostics("glb", "tripo", stats).warnings.join(" "), /one million triangles/);
-  assert.deepEqual(diagnostics("glb", "tripo", { triangles: 12, textures: [] }), { warnings: [], errors: [] });
+  assert.deepEqual(diagnostics("glb", "tripo", { triangles: 12, textures: [] }), {
+    warnings: [],
+    errors: [],
+  });
 });

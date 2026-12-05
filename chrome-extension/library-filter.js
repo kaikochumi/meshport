@@ -27,9 +27,10 @@ function libraryEntryDate(entry) {
 
 function filterLibraryEntries(entries, options = {}) {
   const list = Array.isArray(entries) ? entries : [];
-  const titleOf = typeof options.titleOf === "function"
-    ? options.titleOf
-    : (entry) => entry?.name || entry?.projectId || entry?.url || "";
+  const titleOf =
+    typeof options.titleOf === "function"
+      ? options.titleOf
+      : (entry) => entry?.name || entry?.projectId || entry?.url || "";
   const query = librarySearchText(options.query || "");
   const sort = options.sort === "name" ? "name" : "date";
 

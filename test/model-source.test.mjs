@@ -75,7 +75,9 @@ test("meshportGlbFromZip picks the model out of an export archive", async () => 
     ["textures/albedo.png", Buffer.alloc(400, 7)],
     ["model.glb", model("archive")],
   ]);
-  const glb = await meshportGlbFromZip(archive.buffer.slice(archive.byteOffset, archive.byteOffset + archive.byteLength));
+  const glb = await meshportGlbFromZip(
+    archive.buffer.slice(archive.byteOffset, archive.byteOffset + archive.byteLength),
+  );
   assert.equal(new TextDecoder().decode(glb), "glTFarchive");
 });
 

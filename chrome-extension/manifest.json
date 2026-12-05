@@ -18,13 +18,7 @@
       "32": "icons/icon-32.png"
     }
   },
-  "permissions": [
-    "activeTab",
-    "downloads",
-    "scripting",
-    "storage",
-    "webRequest"
-  ],
+  "permissions": ["activeTab", "downloads", "scripting", "storage", "webRequest"],
   "host_permissions": [
     "*://tripo3d.ai/*",
     "*://*.tripo3d.ai/*",
@@ -35,47 +29,25 @@
   ],
   "content_scripts": [
     {
-      "matches": [
-        "*://tripo3d.ai/*",
-        "*://*.tripo3d.ai/*"
-      ],
-      "js": [
-        "main-world.js"
-      ],
+      "matches": ["*://tripo3d.ai/*", "*://*.tripo3d.ai/*"],
+      "js": ["main-world.js"],
       "run_at": "document_start",
       "world": "MAIN"
     },
     {
-      "matches": [
-        "*://tripo3d.ai/*",
-        "*://*.tripo3d.ai/*"
-      ],
-      "js": [
-        "shared.js",
-        "content.js"
-      ],
+      "matches": ["*://tripo3d.ai/*", "*://*.tripo3d.ai/*"],
+      "js": ["shared.js", "content.js"],
       "run_at": "document_idle"
     },
     {
-      "matches": [
-        "*://meshy.ai/*",
-        "*://*.meshy.ai/*"
-      ],
-      "js": [
-        "meshy-world.js"
-      ],
+      "matches": ["*://meshy.ai/*", "*://*.meshy.ai/*"],
+      "js": ["meshy-world.js"],
       "run_at": "document_start",
       "world": "MAIN"
     },
     {
-      "matches": [
-        "*://meshy.ai/*",
-        "*://*.meshy.ai/*"
-      ],
-      "js": [
-        "shared.js",
-        "content.js"
-      ],
+      "matches": ["*://meshy.ai/*", "*://*.meshy.ai/*"],
+      "js": ["shared.js", "content.js"],
       "run_at": "document_idle"
     }
   ],
@@ -83,9 +55,7 @@
     "service_worker": "background.js"
   },
   "sandbox": {
-    "pages": [
-      "sandbox.html"
-    ]
+    "pages": ["sandbox.html"]
   },
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'",

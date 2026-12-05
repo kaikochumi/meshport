@@ -1,17 +1,17 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Meshport</title>
-    <link rel="stylesheet" href="popup.css">
+    <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
     <main>
       <header class="top">
         <div class="brand">
           <span class="mark" aria-hidden="true">
-            <img src="icons/icon-128.png" alt="">
+            <img src="icons/icon-128.png" alt="" />
           </span>
           <div class="brand-text">
             <h1>Meshport</h1>
@@ -19,46 +19,134 @@
           </div>
         </div>
         <div class="top-actions">
-          <button id="view-history-toggle" class="icon-button" type="button" title="Export history" aria-label="Export history">
+          <button
+            id="view-history-toggle"
+            class="icon-button"
+            type="button"
+            title="Export history"
+            aria-label="Export history"
+          >
             <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/>
-              <path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2" />
+              <path
+                d="M12 7v5l3 2"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+              />
             </svg>
           </button>
-          <button id="scan" class="icon-button" type="button" title="Rescan your library" aria-label="Rescan your library">
+          <button
+            id="scan"
+            class="icon-button"
+            type="button"
+            title="Rescan your library"
+            aria-label="Rescan your library"
+          >
             <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M20 11a8 8 0 1 0-.7 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-              <path d="M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path
+                d="M20 11a8 8 0 1 0-.7 4"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+              />
+              <path
+                d="M20 4v7h-7"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
             </svg>
           </button>
-          <button id="view-queue-toggle" class="icon-button" type="button" title="Open export queue" aria-label="Open export queue">
+          <button
+            id="view-queue-toggle"
+            class="icon-button"
+            type="button"
+            title="Open export queue"
+            aria-label="Open export queue"
+          >
             <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 6h12M4 12h12M4 18h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-              <path d="M17 15.5 19.5 18 24 13.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" transform="translate(-3.5 -.5)"/>
+              <path
+                d="M4 6h12M4 12h12M4 18h7"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+              />
+              <path
+                d="M17 15.5 19.5 18 24 13.5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                transform="translate(-3.5 -.5)"
+              />
             </svg>
             <span id="queue-badge" class="queue-badge" hidden>0</span>
           </button>
-          <button id="view-toggle" class="icon-button" type="button" title="Open settings" aria-label="Open settings">
+          <button
+            id="view-toggle"
+            class="icon-button"
+            type="button"
+            title="Open settings"
+            aria-label="Open settings"
+          >
             <svg class="icon-settings" viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="3" fill="none"/>
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="12" cy="12" r="3" fill="none" />
+              <path
+                d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
             </svg>
             <svg class="icon-back" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M19 12H5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-              <path d="m12 19-7-7 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path
+                d="M19 12H5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <path
+                d="m12 19-7-7 7-7"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
             </svg>
           </button>
         </div>
       </header>
 
       <div class="platforms" role="group" aria-label="Source platform">
-        <button id="platform-tripo" class="platform" type="button" aria-pressed="true">Tripo</button>
-        <button id="platform-meshy" class="platform" type="button" aria-pressed="false">Meshy</button>
+        <button id="platform-tripo" class="platform" type="button" aria-pressed="true">
+          Tripo
+        </button>
+        <button id="platform-meshy" class="platform" type="button" aria-pressed="false">
+          Meshy
+        </button>
       </div>
 
       <div id="view-export" class="view">
         <section class="source-guide" aria-labelledby="guide-title">
-          <div class="guide-heading"><span class="guide-symbol" aria-hidden="true">?</span><h2 id="guide-title">How to use Tripo</h2><a id="guide-link" href="https://studio.tripo3d.ai/" target="_blank" rel="noreferrer">Open site ↗</a></div>
+          <div class="guide-heading">
+            <span class="guide-symbol" aria-hidden="true">?</span>
+            <h2 id="guide-title">How to use Tripo</h2>
+            <a id="guide-link" href="https://studio.tripo3d.ai/" target="_blank" rel="noreferrer"
+              >Open site ↗</a
+            >
+          </div>
           <p id="guide-copy" class="tool-hint"></p>
         </section>
         <section class="library-panel">
@@ -69,31 +157,78 @@
           <div id="library-tools" class="library-tools" hidden>
             <div class="search-field">
               <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/>
-                <path d="m16 16 4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                <circle
+                  cx="11"
+                  cy="11"
+                  r="6.5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                />
+                <path
+                  d="m16 16 4.5 4.5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                />
               </svg>
-              <input id="search" type="text" placeholder="Search models" aria-label="Search models" autocomplete="off" spellcheck="false">
-              <button id="search-clear" class="search-clear" type="button" title="Clear search" aria-label="Clear search" hidden>&times;</button>
+              <input
+                id="search"
+                type="text"
+                placeholder="Search models"
+                aria-label="Search models"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <button
+                id="search-clear"
+                class="search-clear"
+                type="button"
+                title="Clear search"
+                aria-label="Clear search"
+                hidden
+              >
+                &times;
+              </button>
             </div>
             <div class="sort" role="group" aria-label="Sort models">
-              <button id="sort-date" class="sort-button" type="button" aria-pressed="true">Newest</button>
-              <button id="sort-name" class="sort-button" type="button" aria-pressed="false">Name</button>
+              <button id="sort-date" class="sort-button" type="button" aria-pressed="true">
+                Newest
+              </button>
+              <button id="sort-name" class="sort-button" type="button" aria-pressed="false">
+                Name
+              </button>
             </div>
           </div>
           <div id="select-bar" class="select-bar" hidden>
             <span id="select-count" class="select-count">None selected</span>
             <button id="select-all" class="link-button" type="button">Select all</button>
             <button id="select-clear" class="link-button" type="button">Clear</button>
-            <button id="export-selected" class="select-export" type="button" disabled>Export</button>
+            <button id="export-selected" class="select-export" type="button" disabled>
+              Export
+            </button>
           </div>
-          <div id="links" class="models" role="listbox" aria-label="Models" aria-multiselectable="true">
+          <div
+            id="links"
+            class="models"
+            role="listbox"
+            aria-label="Models"
+            aria-multiselectable="true"
+          >
             <p class="empty">Reading your Tripo library...</p>
           </div>
         </section>
 
         <div class="field export-name">
           <label for="base-name">File name</label>
-          <input id="base-name" type="text" placeholder="model" autocomplete="off" spellcheck="false">
+          <input
+            id="base-name"
+            type="text"
+            placeholder="model"
+            autocomplete="off"
+            spellcheck="false"
+          />
         </div>
 
         <section class="format-panel">
@@ -101,43 +236,55 @@
             <h2>Output format</h2>
           </div>
           <div class="formats" role="radiogroup" aria-label="Output format">
-            <label class="format" title="Geometry only. No color or textures. Best for 3D printing.">
-              <input type="radio" name="format" value="stl" checked>
+            <label
+              class="format"
+              title="Geometry only. No color or textures. Best for 3D printing."
+            >
+              <input type="radio" name="format" value="stl" checked />
               <span class="format-body">
                 <strong>STL</strong>
                 <small>3D printing</small>
               </span>
             </label>
-            <label class="format" title="Zipped OBJ with a material file and textures. Opens in most 3D tools.">
-              <input type="radio" name="format" value="obj">
+            <label
+              class="format"
+              title="Zipped OBJ with a material file and textures. Opens in most 3D tools."
+            >
+              <input type="radio" name="format" value="obj" />
               <span class="format-body">
                 <strong>OBJ</strong>
                 <small>Mesh + textures</small>
               </span>
             </label>
-            <label class="format" title="Zipped .gltf, .bin and textures. Same data as GLB, split into files.">
-              <input type="radio" name="format" value="gltf">
+            <label
+              class="format"
+              title="Zipped .gltf, .bin and textures. Same data as GLB, split into files."
+            >
+              <input type="radio" name="format" value="gltf" />
               <span class="format-body">
                 <strong>glTF</strong>
                 <small>Separate files</small>
               </span>
             </label>
             <label class="format" title="Single binary file with geometry and textures inside.">
-              <input type="radio" name="format" value="glb">
+              <input type="radio" name="format" value="glb" />
               <span class="format-body">
                 <strong>GLB</strong>
                 <small>Single file</small>
               </span>
             </label>
-            <label class="format" title="Tripo's native file, exactly as stored. Keeps quad topology for Blender.">
-              <input type="radio" name="format" value="fbx">
+            <label
+              class="format"
+              title="Tripo's native file, exactly as stored. Keeps quad topology for Blender."
+            >
+              <input type="radio" name="format" value="fbx" />
               <span class="format-body">
                 <strong>FBX</strong>
                 <small>Tripo only</small>
               </span>
             </label>
             <label class="format" title="Base color, normal and other maps, without the mesh.">
-              <input type="radio" name="format" value="textures">
+              <input type="radio" name="format" value="textures" />
               <span class="format-body">
                 <strong>Textures</strong>
                 <small>Maps in ZIP</small>
@@ -160,52 +307,85 @@
 
         <details id="advanced-options" class="advanced-options">
           <summary>Advanced export options</summary>
-        <section class="export-tools">
-          <div class="section-head"><h2>Export preset</h2></div>
-          <div class="preset-controls">
-            <select id="preset-select" aria-label="Export preset"><option value="">Choose a preset</option></select>
-            <input id="preset-name" type="text" placeholder="New preset name" aria-label="New preset name" maxlength="48" spellcheck="false">
-            <button id="preset-save" class="ghost" type="button" title="Save current settings as preset">Save</button>
-            <button id="preset-delete" class="link-button" type="button" title="Delete custom preset" hidden>Delete</button>
-          </div>
-        </section>
+          <section class="export-tools">
+            <div class="section-head"><h2>Export preset</h2></div>
+            <div class="preset-controls">
+              <select id="preset-select" aria-label="Export preset">
+                <option value="">Choose a preset</option>
+              </select>
+              <input
+                id="preset-name"
+                type="text"
+                placeholder="New preset name"
+                aria-label="New preset name"
+                maxlength="48"
+                spellcheck="false"
+              />
+              <button
+                id="preset-save"
+                class="ghost"
+                type="button"
+                title="Save current settings as preset"
+              >
+                Save
+              </button>
+              <button
+                id="preset-delete"
+                class="link-button"
+                type="button"
+                title="Delete custom preset"
+                hidden
+              >
+                Delete
+              </button>
+            </div>
+          </section>
 
-        <label class="switch-row" id="png-row">
-          <span class="switch-text">
-            <strong>Convert other textures to PNG</strong>
-            <small>OBJ and glTF · keeps PNG and JPEG</small>
-          </span>
-          <input id="png" type="checkbox" checked>
-          <span class="switch" aria-hidden="true"></span>
-        </label>
+          <label class="switch-row" id="png-row">
+            <span class="switch-text">
+              <strong>Convert other textures to PNG</strong>
+              <small>OBJ and glTF · keeps PNG and JPEG</small>
+            </span>
+            <input id="png" type="checkbox" checked />
+            <span class="switch" aria-hidden="true"></span>
+          </label>
 
-        <details id="texture-box" class="textures" hidden>
-          <summary>
-            <span id="texture-summary">Textures</span>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </summary>
-          <ul id="texture-list"></ul>
+          <details id="texture-box" class="textures" hidden>
+            <summary>
+              <span id="texture-summary">Textures</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="m7 10 5 5 5-5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </summary>
+            <ul id="texture-list"></ul>
+          </details>
+
+          <section id="diagnostics-box" class="export-tools" hidden>
+            <div class="section-head"><h2>Compatibility</h2></div>
+            <ul id="diagnostics-list" class="diagnostics-list"></ul>
+          </section>
+
+          <section class="export-tools">
+            <div class="section-head"><h2>3D preview</h2></div>
+            <p class="tool-hint">Drag to rotate. Scroll to zoom.</p>
+            <button id="preview-open" class="ghost" type="button">Open preview</button>
+            <div id="preview-panel" class="preview-panel" hidden>
+              <img
+                id="preview-image"
+                alt="Rotatable render of the selected 3D model"
+                draggable="false"
+              />
+              <button id="preview-reset" class="link-button" type="button">Reset view</button>
+            </div>
+          </section>
         </details>
-
-        <section id="diagnostics-box" class="export-tools" hidden>
-          <div class="section-head"><h2>Compatibility</h2></div>
-          <ul id="diagnostics-list" class="diagnostics-list"></ul>
-        </section>
-
-        <section class="export-tools">
-          <div class="section-head"><h2>3D preview</h2></div>
-          <p class="tool-hint">Drag to rotate. Scroll to zoom.</p>
-          <button id="preview-open" class="ghost" type="button">Open preview</button>
-          <div id="preview-panel" class="preview-panel" hidden>
-            <img id="preview-image" alt="Rotatable render of the selected 3D model" draggable="false">
-            <button id="preview-reset" class="link-button" type="button">Reset view</button>
-          </div>
-        </section>
-
-        </details>
-
       </div>
 
       <div id="view-settings" class="view" hidden>
@@ -218,7 +398,7 @@
               <strong>Ask where to save</strong>
               <small>Choose a folder for every download.</small>
             </span>
-            <input id="ask-save" type="checkbox">
+            <input id="ask-save" type="checkbox" />
             <span class="switch" aria-hidden="true"></span>
           </label>
           <div class="field folder-block" id="folder-field">
@@ -226,7 +406,13 @@
               <label for="subfolder">Subfolder in Downloads</label>
               <button id="open-downloads" class="link-button" type="button">Open Downloads</button>
             </div>
-            <input id="subfolder" type="text" placeholder="Meshport" autocomplete="off" spellcheck="false">
+            <input
+              id="subfolder"
+              type="text"
+              placeholder="Meshport"
+              autocomplete="off"
+              spellcheck="false"
+            />
             <p class="path-preview" id="path-preview">Downloads/Meshport/model.glb</p>
           </div>
           <p class="hint" id="save-note">Files stay inside Downloads.</p>
@@ -236,22 +422,48 @@
           <div class="section-head">
             <h2>Default format</h2>
           </div>
-          <div class="chips" id="default-formats" role="radiogroup" aria-label="Default output format">
-            <label class="chip"><input type="radio" name="default-format" value="stl" checked><span>STL</span></label>
-            <label class="chip"><input type="radio" name="default-format" value="obj"><span>OBJ</span></label>
-            <label class="chip"><input type="radio" name="default-format" value="gltf"><span>glTF</span></label>
-            <label class="chip"><input type="radio" name="default-format" value="glb"><span>GLB</span></label>
-            <label class="chip"><input type="radio" name="default-format" value="fbx"><span>FBX</span></label>
-            <label class="chip"><input type="radio" name="default-format" value="textures"><span>Textures</span></label>
+          <div
+            class="chips"
+            id="default-formats"
+            role="radiogroup"
+            aria-label="Default output format"
+          >
+            <label class="chip"
+              ><input type="radio" name="default-format" value="stl" checked /><span
+                >STL</span
+              ></label
+            >
+            <label class="chip"
+              ><input type="radio" name="default-format" value="obj" /><span>OBJ</span></label
+            >
+            <label class="chip"
+              ><input type="radio" name="default-format" value="gltf" /><span>glTF</span></label
+            >
+            <label class="chip"
+              ><input type="radio" name="default-format" value="glb" /><span>GLB</span></label
+            >
+            <label class="chip"
+              ><input type="radio" name="default-format" value="fbx" /><span>FBX</span></label
+            >
+            <label class="chip"
+              ><input type="radio" name="default-format" value="textures" /><span
+                >Textures</span
+              ></label
+            >
           </div>
         </section>
 
         <section class="setting about">
           <div class="about-brand">
-            <img class="about-mark" src="icons/m-mark.png" alt="" width="44" height="44">
+            <img class="about-mark" src="icons/m-mark.png" alt="" width="44" height="44" />
             <div class="about-text">
               <p class="about-name">Meshport <span id="version">1.0.0</span></p>
-              <p class="about-by">Built by <a href="https://github.com/kaikochumi" target="_blank" rel="noreferrer">@kaikochumi</a></p>
+              <p class="about-by">
+                Built by
+                <a href="https://github.com/kaikochumi" target="_blank" rel="noreferrer"
+                  >@kaikochumi</a
+                >
+              </p>
             </div>
           </div>
           <div class="about-actions">
@@ -270,13 +482,19 @@
           </div>
           <p id="queue-summary-line" class="queue-summary-line" hidden></p>
           <div class="queue-toolbar" hidden>
-            <button id="queue-resume" class="ghost queue-resume" type="button" hidden>Resume queue</button>
-            <button id="queue-clear" class="link-button" type="button" hidden>Clear finished</button>
+            <button id="queue-resume" class="ghost queue-resume" type="button" hidden>
+              Resume queue
+            </button>
+            <button id="queue-clear" class="link-button" type="button" hidden>
+              Clear finished
+            </button>
           </div>
           <ul id="queue-list" class="queue" aria-label="Export queue"></ul>
           <p id="queue-empty" class="empty">Select models in the library and press Export.</p>
         </section>
-        <p class="queue-note">The queue exports one model at a time. Keep the popup open while it runs.</p>
+        <p class="queue-note">
+          The queue exports one model at a time. Keep the popup open while it runs.
+        </p>
       </div>
 
       <div id="view-history" class="view" hidden>

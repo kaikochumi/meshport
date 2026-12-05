@@ -66,10 +66,10 @@ When updating, replace the extension files, reload Meshport on the extensions pa
 
 ## How to use
 
-| Platform | Getting started |
-| --- | --- |
-| [Tripo Studio](https://studio.tripo3d.ai) | Sign in, open your assets, and refresh the tab after installation. Select Tripo in Meshport and scan the library. |
-| [Meshy](https://www.meshy.ai/workspace) | Sign in, open the workspace, and refresh the tab after installation. Select Meshy in Meshport and scan the library. |
+| Platform                                  | Getting started                                                                                                     |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| [Tripo Studio](https://studio.tripo3d.ai) | Sign in, open your assets, and refresh the tab after installation. Select Tripo in Meshport and scan the library.   |
+| [Meshy](https://www.meshy.ai/workspace)   | Sign in, open the workspace, and refresh the tab after installation. Select Meshy in Meshport and scan the library. |
 
 Choose a model, set the output format, and click the download button. For several models, tick their checkboxes and use **Export N**. The queue processes one model at a time, so a failed export does not stop the rest. Keep the popup open until downloads finish.
 
@@ -77,26 +77,26 @@ Use **Inspect** to review the geometry and textures before choosing a format. Th
 
 ## Export formats
 
-| Format | Tripo | Meshy | Output |
-| --- | :---: | :---: | --- |
-| STL | ✓ | ✓ | Binary geometry for 3D printing |
-| OBJ | ✓ | ✓ | ZIP with OBJ, MTL and textures |
-| glTF | ✓ | ✓ | ZIP with glTF, binary data and textures |
-| GLB | ✓ | ✓ | A single decoded GLB |
-| FBX | ✓ | — | Tripo's native file when available |
-| Textures | ✓ | ✓ | ZIP of embedded texture images |
+| Format   | Tripo | Meshy | Output                                  |
+| -------- | :---: | :---: | --------------------------------------- |
+| STL      |   ✓   |   ✓   | Binary geometry for 3D printing         |
+| OBJ      |   ✓   |   ✓   | ZIP with OBJ, MTL and textures          |
+| glTF     |   ✓   |   ✓   | ZIP with glTF, binary data and textures |
+| GLB      |   ✓   |   ✓   | A single decoded GLB                    |
+| FBX      |   ✓   |   —   | Tripo's native file when available      |
+| Textures |   ✓   |   ✓   | ZIP of embedded texture images          |
 
 STL stores geometry only. Use OBJ, glTF, or GLB for workflows that need materials and textures. When Tripo supplies a GLB or ZIP in place of a native FBX file, Meshport saves the original with its matching extension.
 
 ## Troubleshooting
 
-| Problem | What to do |
-| --- | --- |
-| Library is empty | Check that the workspace is open and signed in. Reload the site and rescan. |
-| A model needs to be opened first | Open the asset in its platform and rescan before trying the export again. |
-| A download link expires | Rescan the library and retry the item. Meshport can request a fresh link when available. |
-| The popup closed during export | Reopen the queue and retry the interrupted item. Completed items remain in the queue for the browser session. |
-| File exceeds the size limit | Export a smaller model or use the platform's own download option. Meshport limits downloads and individual ZIP entries to 512 MB. |
+| Problem                          | What to do                                                                                                                        |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Library is empty                 | Check that the workspace is open and signed in. Reload the site and rescan.                                                       |
+| A model needs to be opened first | Open the asset in its platform and rescan before trying the export again.                                                         |
+| A download link expires          | Rescan the library and retry the item. Meshport can request a fresh link when available.                                          |
+| The popup closed during export   | Reopen the queue and retry the interrupted item. Completed items remain in the queue for the browser session.                     |
+| File exceeds the size limit      | Export a smaller model or use the platform's own download option. Meshport limits downloads and individual ZIP entries to 512 MB. |
 
 ## Privacy
 

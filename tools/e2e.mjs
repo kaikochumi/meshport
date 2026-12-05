@@ -13,12 +13,14 @@ const EXT = fileURLToPath(new URL("../chrome-extension/", import.meta.url));
 const FIXTURE_GLB = readFileSync(new URL("../test/fixtures/cube-meshopt.glb", import.meta.url));
 const FIXTURE_FBX = Buffer.from("Kaydara FBX Binary  \0\x1a\0audit fixture", "binary");
 let nativeFbx = false;
-const EDGE = process.env.MESHPORT_EDGE_PATH || [
-  "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
-  "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
-  "/usr/bin/microsoft-edge",
-  "/usr/bin/microsoft-edge-stable",
-].find((candidate) => existsSync(candidate));
+const EDGE =
+  process.env.MESHPORT_EDGE_PATH ||
+  [
+    "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+    "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
+    "/usr/bin/microsoft-edge",
+    "/usr/bin/microsoft-edge-stable",
+  ].find((candidate) => existsSync(candidate));
 if (!EDGE || !existsSync(EDGE)) {
   throw new Error("Microsoft Edge was not found. Set MESHPORT_EDGE_PATH to its executable path.");
 }
@@ -31,7 +33,11 @@ const IMAGE_PNG = Buffer.from(
 );
 
 const MODELS = [
-  { id: "ad7cfcb4-92d8-4be0-a90f-2f8d64afa111", name: "Street Van", created: "2026-11-15T10:00:00Z" },
+  {
+    id: "ad7cfcb4-92d8-4be0-a90f-2f8d64afa111",
+    name: "Street Van",
+    created: "2026-11-15T10:00:00Z",
+  },
   { id: "5c1e9a72-8f43-4d61-b2a0-7e9c3f18d644", name: "Avocado", created: "2026-11-14T09:00:00Z" },
 ];
 
@@ -176,7 +182,9 @@ const browser = await puppeteer.launch({
   ],
 });
 const downloadDir = mkdtempSync(path.join(tmpdir(), "meshport-audit-downloads-"));
-await browser.defaultBrowserContext().setDownloadBehavior({ policy: "allow", downloadPath: downloadDir });
+await browser
+  .defaultBrowserContext()
+  .setDownloadBehavior({ policy: "allow", downloadPath: downloadDir });
 
 const target = await browser.waitForTarget(
   (item) => item.type() === "service_worker" && item.url().includes("background.js"),
@@ -272,7 +280,8 @@ meshyPage.on("request", (request) => {
         });
         return;
       }
-      if (/\/v2\/tasks\/[0-9a-f-]+\/open$/.test(parsed.pathname)) body = { code: "OK", requestId: "open", result: {} };
+      if (/\/v2\/tasks\/[0-9a-f-]+\/open$/.test(parsed.pathname))
+        body = { code: "OK", requestId: "open", result: {} };
       else if (parsed.pathname === "/meshyd-api/web/v2/tasks") {
         const authorized = (request.headers()["authorization"] || "").trim();
         if (authorized) {
@@ -348,7 +357,12 @@ await waitCards();
 let now = await state();
 console.log("tripo scan:", now);
 if (now.cards < 2) problems.push("tripo cards missing");
-if (await page.$$eval(".platform", buttons => buttons.map(button => button.textContent.trim()).join(",")) !== "Tripo,Meshy") problems.push("Unexpected provider selector");
+if (
+  (await page.$$eval(".platform", (buttons) =>
+    buttons.map((button) => button.textContent.trim()).join(","),
+  )) !== "Tripo,Meshy"
+)
+  problems.push("Unexpected provider selector");
 if (now.platform !== "tripo" && now.platform !== null) problems.push(`platform ${now.platform}`);
 await shot("01-tripo-list");
 await page.evaluate(() => {
@@ -390,20 +404,28 @@ const savedPreset = await page.evaluate(() => ({
   selected: document.getElementById("preset-select").value,
   stored: JSON.parse(localStorage.getItem("meshport/export-presets/v1") || "[]"),
 }));
-if (!savedPreset.selected.startsWith("user-")
-  || savedPreset.stored.length !== 1
-  || savedPreset.stored[0].format !== "glb") {
+if (
+  !savedPreset.selected.startsWith("user-") ||
+  savedPreset.stored.length !== 1 ||
+  savedPreset.stored[0].format !== "glb"
+) {
   problems.push(`custom preset ${JSON.stringify(savedPreset)}`);
 }
 
 // Preview rendering is done in the sandbox, and the first model must be
 // available for rotation, zoom and reset without a conversion.
 await page.click("#preview-open");
-await page.waitForFunction(() => {
-  const image = document.getElementById("preview-image");
-  return !document.getElementById("preview-panel").hidden
-    && image.src.startsWith("data:image/png;") && image.naturalWidth > 0;
-}, { timeout: 45000 });
+await page.waitForFunction(
+  () => {
+    const image = document.getElementById("preview-image");
+    return (
+      !document.getElementById("preview-panel").hidden &&
+      image.src.startsWith("data:image/png;") &&
+      image.naturalWidth > 0
+    );
+  },
+  { timeout: 45000 },
+);
 await page.$eval("#preview-image", (image) => image.scrollIntoView({ block: "center" }));
 const originalPreview = await page.$eval("#preview-image", (image) => image.src);
 const bounds = await page.$eval("#preview-image", (image) => {
@@ -414,18 +436,25 @@ await page.mouse.move(bounds.x, bounds.y);
 await page.mouse.down();
 await page.mouse.move(bounds.x + 85, bounds.y + 12, { steps: 6 });
 await page.mouse.up();
-await page.waitForFunction((original) =>
-  document.getElementById("preview-image").src !== original,
-{ timeout: 45000 }, originalPreview);
+await page.waitForFunction(
+  (original) => document.getElementById("preview-image").src !== original,
+  { timeout: 45000 },
+  originalPreview,
+);
 await page.$eval("#preview-image", (image) =>
-  image.dispatchEvent(new WheelEvent("wheel", { deltaY: 120, bubbles: true, cancelable: true })));
-await page.waitForFunction((old) =>
-  document.getElementById("preview-image").src !== old,
-{ timeout: 45000 }, originalPreview);
+  image.dispatchEvent(new WheelEvent("wheel", { deltaY: 120, bubbles: true, cancelable: true })),
+);
+await page.waitForFunction(
+  (old) => document.getElementById("preview-image").src !== old,
+  { timeout: 45000 },
+  originalPreview,
+);
 await page.click("#preview-reset");
-await page.waitForFunction((original) =>
-  document.getElementById("preview-image").src === original,
-{ timeout: 45000 }, originalPreview);
+await page.waitForFunction(
+  (original) => document.getElementById("preview-image").src === original,
+  { timeout: 45000 },
+  originalPreview,
+);
 await page.click("#preview-open");
 if (!(await page.evaluate(() => document.getElementById("preview-panel").hidden))) {
   problems.push("preview did not close");
@@ -438,27 +467,30 @@ await page.select("#preset-select", "print");
 // Switching to Meshy lists the whole library, not just the open model: two
 // cards with real names, triangle counts, and the theme melts to violet.
 await page.click("#platform-meshy");
-if (await page.$eval("#guide-title", el => el.textContent) !== "How to use Meshy") problems.push("Meshy guide did not update");
+if ((await page.$eval("#guide-title", (el) => el.textContent)) !== "How to use Meshy")
+  problems.push("Meshy guide did not update");
 await new Promise((resolve) => setTimeout(resolve, 600)); // the theme melt takes 350ms
 await waitMeshyCard();
 now = await state();
 console.log("meshy scan:", now);
 if (now.cards !== 3) problems.push(`meshy cards ${now.cards}`);
 if (now.count !== "3") problems.push(`meshy count ${now.count}`);
-if (!now.status.includes("3 models in your Meshy library")) problems.push(`meshy status: ${now.status}`);
+if (!now.status.includes("3 models in your Meshy library"))
+  problems.push(`meshy status: ${now.status}`);
 if (now.platform !== "meshy") problems.push("platform not persisted");
 // This scan must have exercised the linkless direct list; the export below
 // only works if the captured page list kept its signed links.
 if (!meshyDirectListCalls) problems.push("meshy direct list was not exercised");
-const meshyCards = await page.evaluate(
-  () => [...document.querySelectorAll(".model")].map((item) => item.textContent),
+const meshyCards = await page.evaluate(() =>
+  [...document.querySelectorAll(".model")].map((item) => item.textContent),
 );
 const openCard = meshyCards.find((text) => text.includes("Desolate Urban Road")) || "";
 const libraryCard = meshyCards.find((text) => text.includes("Rustbound Vent")) || "";
 if (!openCard) problems.push("meshy open model card missing");
 if (!openCard.includes("Meshy · 123.2k tris")) problems.push(`meshy open meta: ${openCard}`);
 if (!libraryCard) problems.push("meshy library model card missing");
-if (!libraryCard.includes("Meshy · 15.3k tris")) problems.push(`meshy library meta: ${libraryCard}`);
+if (!libraryCard.includes("Meshy · 15.3k tris"))
+  problems.push(`meshy library meta: ${libraryCard}`);
 const meshyThumb = await page.waitForFunction(
   () => document.querySelector(".model .model-thumb img")?.src.startsWith("data:image/"),
   { timeout: 15000 },
@@ -479,11 +511,14 @@ if (tripoPillIdle !== "rgb(160, 174, 195)") problems.push(`idle tripo pill color
 const convertOnMeshy = await page.evaluate(
   () => getComputedStyle(document.getElementById("convert")).backgroundColor,
 );
-if (convertOnMeshy !== "rgb(177, 140, 255)") problems.push(`convert button on meshy ${convertOnMeshy}`);
+if (convertOnMeshy !== "rgb(177, 140, 255)")
+  problems.push(`convert button on meshy ${convertOnMeshy}`);
 
 // FBX needs the file Tripo stores natively, so Meshy says so instead of
 // trying and failing.
-await page.evaluate(() => document.querySelector('input[name="format"][value="fbx"]').closest("label").click());
+await page.evaluate(() =>
+  document.querySelector('input[name="format"][value="fbx"]').closest("label").click(),
+);
 await page.click("#convert");
 await new Promise((resolve) => setTimeout(resolve, 100));
 now = await state();
@@ -503,15 +538,20 @@ if (!stillPicked) problems.push("selection not restored");
 const tripoPillActive = await page.evaluate(
   () => getComputedStyle(document.getElementById("platform-tripo")).color,
 );
-if (tripoPillActive !== "rgb(201, 247, 90)") problems.push(`active tripo pill color ${tripoPillActive}`);
+if (tripoPillActive !== "rgb(201, 247, 90)")
+  problems.push(`active tripo pill color ${tripoPillActive}`);
 const convertOnTripo = await page.evaluate(
   () => getComputedStyle(document.getElementById("convert")).backgroundColor,
 );
-if (convertOnTripo !== "rgb(201, 247, 90)") problems.push(`convert button on tripo ${convertOnTripo}`);
+if (convertOnTripo !== "rgb(201, 247, 90)")
+  problems.push(`convert button on tripo ${convertOnTripo}`);
 if ((await page.evaluate(() => document.body.dataset.platform)) !== "tripo") {
   problems.push("body dataset not tripo");
 }
-if (!pickedName || (await page.evaluate(() => document.getElementById("base-name").value)) !== pickedName) {
+if (
+  !pickedName ||
+  (await page.evaluate(() => document.getElementById("base-name").value)) !== pickedName
+) {
   problems.push("file name did not survive the round trip");
 }
 
@@ -537,8 +577,9 @@ if ((await page.evaluate(() => document.body.dataset.platform)) !== "meshy") {
 // selection with a visible explanation. The GLB bytes ride to the converter
 // sandbox as a postMessage transfer, so only a real ArrayBuffer survives.
 const linklessCard = await page.evaluate(() => {
-  const row = [...document.querySelectorAll(".model-row")]
-    .find((item) => item.textContent.includes("Unloaded Shard"));
+  const row = [...document.querySelectorAll(".model-row")].find((item) =>
+    item.textContent.includes("Unloaded Shard"),
+  );
   if (!row) return null;
   return {
     disabled: row.querySelector('input[type="checkbox"]')?.disabled,
@@ -556,16 +597,18 @@ if (!linklessCard?.meta.includes("Open once in Meshy")) {
 if (!linklessCard?.title.includes("Open this model once in Meshy")) {
   problems.push(`meshy linkless title: ${linklessCard?.title}`);
 }
-if (linklessCard?.dashed !== "dashed") problems.push(`meshy linkless style: ${linklessCard?.dashed}`);
+if (linklessCard?.dashed !== "dashed")
+  problems.push(`meshy linkless style: ${linklessCard?.dashed}`);
 
 // Ticking every box selects only the two with links; the disabled box ignores
 // the click. Then clear and use Select all, which must skip the linkless card
 // too and leave the same two models selected.
-const readSelection = () => page.evaluate(() => ({
-  label: document.getElementById("select-count").textContent,
-  button: document.getElementById("export-selected").textContent,
-  disabled: document.getElementById("export-selected").disabled,
-}));
+const readSelection = () =>
+  page.evaluate(() => ({
+    label: document.getElementById("select-count").textContent,
+    button: document.getElementById("export-selected").textContent,
+    disabled: document.getElementById("export-selected").disabled,
+  }));
 const checkSelection = (selection, source) => {
   console.log(`meshy selection (${source}):`, selection);
   if (!selection.label.includes("2 selected")) {
@@ -593,21 +636,28 @@ const queuedMessage = await page.evaluate(() => document.getElementById("status"
 if (!queuedMessage.includes("Queued 2 models as STL")) {
   problems.push(`meshy queued message: ${queuedMessage}`);
 }
-await page.waitForFunction(() => {
-  const items = [...document.querySelectorAll("#queue-list .queue-item")];
-  return items.length === 2 && items.every((item) => item.dataset.status === "completed");
-}, { timeout: 60000 });
+await page.waitForFunction(
+  () => {
+    const items = [...document.querySelectorAll("#queue-list .queue-item")];
+    return items.length === 2 && items.every((item) => item.dataset.status === "completed");
+  },
+  { timeout: 60000 },
+);
 const meshyBatch = await page.evaluate(() => ({
   summary: document.getElementById("queue-summary-line").textContent,
   names: [...document.querySelectorAll(".queue-name")].map((element) => element.textContent),
   details: [...document.querySelectorAll(".queue-detail")].map((element) => element.textContent),
 }));
 console.log("meshy batch:", meshyBatch);
-if (!meshyBatch.summary.includes("2 done")) problems.push(`meshy batch summary: ${meshyBatch.summary}`);
+if (!meshyBatch.summary.includes("2 done"))
+  problems.push(`meshy batch summary: ${meshyBatch.summary}`);
 if (meshyBatch.names.length !== 2) problems.push(`meshy batch size: ${meshyBatch.names}`);
-if (meshyBatch.names.includes("Unloaded Shard")) problems.push(`meshy linkless model entered queue: ${meshyBatch.names}`);
-if (!meshyBatch.names.includes("Rustbound Vent")) problems.push(`meshy batch names: ${meshyBatch.names}`);
-if (!meshyBatch.names.includes("Desolate Urban Road")) problems.push(`meshy batch names: ${meshyBatch.names}`);
+if (meshyBatch.names.includes("Unloaded Shard"))
+  problems.push(`meshy linkless model entered queue: ${meshyBatch.names}`);
+if (!meshyBatch.names.includes("Rustbound Vent"))
+  problems.push(`meshy batch names: ${meshyBatch.names}`);
+if (!meshyBatch.names.includes("Desolate Urban Road"))
+  problems.push(`meshy batch names: ${meshyBatch.names}`);
 if (!meshyBatch.details.some((detail) => /Rustbound[_ ]Vent\.stl saved\./.test(detail))) {
   problems.push(`meshy batch detail: ${meshyBatch.details}`);
 }
@@ -631,12 +681,14 @@ if (now.cards < 2) problems.push("manual rescan on tripo did not restore cards")
 
 // Search and selection share one list. A hidden but selected model must not
 // inflate the Export button or sneak into the batch.
-const setSearch = (value) => page.evaluate((query) => {
-  const input = document.getElementById("search");
-  input.value = query;
-  input.dispatchEvent(new Event("input", { bubbles: true }));
-}, value);
-const firstName = () => page.evaluate(() => document.querySelector(".model-name")?.textContent || "");
+const setSearch = (value) =>
+  page.evaluate((query) => {
+    const input = document.getElementById("search");
+    input.value = query;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }, value);
+const firstName = () =>
+  page.evaluate(() => document.querySelector(".model-name")?.textContent || "");
 
 const toolsVisible = await page.evaluate(() => ({
   tools: !document.getElementById("library-tools").hidden,
@@ -654,8 +706,9 @@ if (tripoWidth.scroll > tripoWidth.body) {
 
 await setSearch("avocado");
 await page.waitForFunction(
-  () => document.querySelectorAll(".model").length === 1
-    && document.querySelector(".model-name")?.textContent === "Avocado",
+  () =>
+    document.querySelectorAll(".model").length === 1 &&
+    document.querySelector(".model-name")?.textContent === "Avocado",
   { timeout: 5000 },
 );
 let selectionState = await page.evaluate(() => ({
@@ -670,13 +723,15 @@ selectionState = await page.evaluate(() => ({
   button: document.getElementById("export-selected").textContent,
 }));
 if (selectionState.label !== "1 selected") problems.push(`selection label ${selectionState.label}`);
-if (selectionState.button !== "Export 1") problems.push(`selection button ${selectionState.button}`);
+if (selectionState.button !== "Export 1")
+  problems.push(`selection button ${selectionState.button}`);
 await shot("04-search-selected");
 
 await setSearch("street");
 await page.waitForFunction(
-  () => document.querySelectorAll(".model").length === 1
-    && document.querySelector(".model-name")?.textContent === "Street Van",
+  () =>
+    document.querySelectorAll(".model").length === 1 &&
+    document.querySelector(".model-name")?.textContent === "Street Van",
   { timeout: 5000 },
 );
 selectionState = await page.evaluate(() => ({
@@ -684,16 +739,21 @@ selectionState = await page.evaluate(() => ({
   disabled: document.getElementById("export-selected").disabled,
   button: document.getElementById("export-selected").textContent,
 }));
-if (selectionState.label !== "1 selected, 0 shown") problems.push(`hidden selection label ${selectionState.label}`);
+if (selectionState.label !== "1 selected, 0 shown")
+  problems.push(`hidden selection label ${selectionState.label}`);
 if (!selectionState.disabled) problems.push("export enabled with only hidden models selected");
-if (selectionState.button !== "Export") problems.push(`hidden selection button ${selectionState.button}`);
+if (selectionState.button !== "Export")
+  problems.push(`hidden selection button ${selectionState.button}`);
 await shot("05-hidden-selection");
 
 await page.click("#search-clear");
-await page.waitForFunction(() => document.querySelectorAll(".model").length === 2, { timeout: 5000 });
+await page.waitForFunction(() => document.querySelectorAll(".model").length === 2, {
+  timeout: 5000,
+});
 await page.evaluate(() => {
-  const row = [...document.querySelectorAll(".model-row")]
-    .find((item) => item.querySelector(".model-name")?.textContent === "Street Van");
+  const row = [...document.querySelectorAll(".model-row")].find(
+    (item) => item.querySelector(".model-name")?.textContent === "Street Van",
+  );
   row.querySelector('input[type="checkbox"]').click();
 });
 selectionState = await page.evaluate(() => ({
@@ -701,14 +761,14 @@ selectionState = await page.evaluate(() => ({
   button: document.getElementById("export-selected").textContent,
 }));
 if (selectionState.label !== "2 selected") problems.push(`two-model label ${selectionState.label}`);
-if (selectionState.button !== "Export 2") problems.push(`two-model button ${selectionState.button}`);
+if (selectionState.button !== "Export 2")
+  problems.push(`two-model button ${selectionState.button}`);
 
 // Sorting must not disturb the selection.
 await page.click("#sort-name");
-await page.waitForFunction(
-  () => document.querySelector(".model-name")?.textContent === "Avocado",
-  { timeout: 5000 },
-);
+await page.waitForFunction(() => document.querySelector(".model-name")?.textContent === "Avocado", {
+  timeout: 5000,
+});
 selectionState = await page.evaluate(() => ({
   label: document.getElementById("select-count").textContent,
   pressed: document.getElementById("sort-name").getAttribute("aria-pressed"),
@@ -723,14 +783,14 @@ await page.waitForFunction(
 
 // Queue both models as STL and watch the queue finish each item.
 await page.click("#export-selected");
+await page.waitForFunction(() => !document.getElementById("view-queue").hidden, { timeout: 5000 });
 await page.waitForFunction(
-  () => !document.getElementById("view-queue").hidden,
-  { timeout: 5000 },
+  () => {
+    const items = [...document.querySelectorAll("#queue-list .queue-item")];
+    return items.length === 2 && items.every((item) => item.dataset.status === "completed");
+  },
+  { timeout: 120000 },
 );
-await page.waitForFunction(() => {
-  const items = [...document.querySelectorAll("#queue-list .queue-item")];
-  return items.length === 2 && items.every((item) => item.dataset.status === "completed");
-}, { timeout: 120000 });
 const queueState = await page.evaluate(() => ({
   count: document.getElementById("queue-count").textContent,
   summary: document.getElementById("queue-summary-line").textContent,
@@ -743,8 +803,10 @@ const queueState = await page.evaluate(() => ({
 console.log("batch queue:", queueState);
 if (queueState.count !== "2") problems.push(`queue count ${queueState.count}`);
 if (!queueState.summary.includes("2 done")) problems.push(`queue summary ${queueState.summary}`);
-if (queueState.names.join("|") !== "Street Van|Avocado") problems.push(`queue order ${queueState.names}`);
-if (!queueState.statuses.every((status) => status === "Done")) problems.push(`queue statuses ${queueState.statuses}`);
+if (queueState.names.join("|") !== "Street Van|Avocado")
+  problems.push(`queue order ${queueState.names}`);
+if (!queueState.statuses.every((status) => status === "Done"))
+  problems.push(`queue statuses ${queueState.statuses}`);
 if (!queueState.details.some((detail) => /Street[_ ]Van\.stl saved\./.test(detail))) {
   problems.push(`street detail ${queueState.details}`);
 }
@@ -758,7 +820,9 @@ const queueWidth = await page.evaluate(() => ({
   body: document.body.clientWidth,
 }));
 if (queueWidth.scroll > queueWidth.body) {
-  problems.push(`popup overflows horizontally in the queue: ${queueWidth.scroll}/${queueWidth.body}`);
+  problems.push(
+    `popup overflows horizontally in the queue: ${queueWidth.scroll}/${queueWidth.body}`,
+  );
 }
 await shot("06-queue-done");
 
@@ -772,9 +836,11 @@ const completedHistory = await page.evaluate(() => ({
 if (completedHistory.count !== 4) {
   problems.push(`history count ${completedHistory.count}`);
 }
-if (completedHistory.stored.length !== 4
-  || !completedHistory.names.includes("Avocado")
-  || !completedHistory.names.includes("Street Van")) {
+if (
+  completedHistory.stored.length !== 4 ||
+  !completedHistory.names.includes("Avocado") ||
+  !completedHistory.names.includes("Street Van")
+) {
   problems.push(`history items ${JSON.stringify(completedHistory)}`);
 }
 await shot("06b-history");
@@ -787,8 +853,10 @@ selectionState = await page.evaluate(() => ({
   button: document.getElementById("export-selected").textContent,
 }));
 if (selectionState.picked !== 2) problems.push(`picked rows after queue ${selectionState.picked}`);
-if (selectionState.label !== "2 selected") problems.push(`selection after queue ${selectionState.label}`);
-if (selectionState.button !== "Export 2") problems.push(`export button after queue ${selectionState.button}`);
+if (selectionState.label !== "2 selected")
+  problems.push(`selection after queue ${selectionState.label}`);
+if (selectionState.button !== "Export 2")
+  problems.push(`export button after queue ${selectionState.button}`);
 
 // The queue lives in chrome.storage.session, so a popup reload keeps the
 // finished batch instead of pretending it never happened.
@@ -796,23 +864,31 @@ await page.reload({ waitUntil: "load" });
 await waitCards();
 const afterReload = await page.evaluate(() => ({
   custom: [...document.getElementById("preset-select").options]
-    .filter((item) => item.value.startsWith("user-")).map((item) => item.textContent),
+    .filter((item) => item.value.startsWith("user-"))
+    .map((item) => item.textContent),
   history: JSON.parse(localStorage.getItem("meshport/export-history/v1") || "[]").length,
 }));
 if (afterReload.custom.join("|") !== "Browser review") {
   problems.push(`custom preset lost after reload: ${afterReload.custom}`);
 }
-if (afterReload.history !== 4) problems.push(`export history lost after reload: ${afterReload.history}`);
+if (afterReload.history !== 4)
+  problems.push(`export history lost after reload: ${afterReload.history}`);
 await page.click("#advanced-options > summary");
 await page.select("#preset-select", savedPreset.selected);
 await page.$eval("#preset-delete", (button) => button.scrollIntoView({ block: "center" }));
 const deleteHit = await page.$eval("#preset-delete", (button) => {
   const rect = button.getBoundingClientRect();
-  return button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+  return button.contains(
+    document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2),
+  );
 });
 if (!deleteHit) problems.push("custom preset delete button is obstructed");
 await page.click("#preset-delete");
-if (await page.evaluate(() => JSON.parse(localStorage.getItem("meshport/export-presets/v1") || "[]").length)) {
+if (
+  await page.evaluate(
+    () => JSON.parse(localStorage.getItem("meshport/export-presets/v1") || "[]").length,
+  )
+) {
   problems.push("custom preset deletion did not persist");
 }
 await page.click("#view-history-toggle");
@@ -829,10 +905,14 @@ await page.click("#view-queue-toggle");
 const restoredSummary = await page.evaluate(
   () => document.getElementById("queue-summary-line").textContent,
 );
-if (!restoredSummary.includes("2 done")) problems.push(`queue lost after reload: ${restoredSummary}`);
+if (!restoredSummary.includes("2 done"))
+  problems.push(`queue lost after reload: ${restoredSummary}`);
 
 await page.click("#queue-clear");
-await page.waitForFunction(() => document.querySelectorAll("#queue-list .queue-item").length === 0, { timeout: 5000 });
+await page.waitForFunction(
+  () => document.querySelectorAll("#queue-list .queue-item").length === 0,
+  { timeout: 5000 },
+);
 const clearedState = await page.evaluate(() => ({
   summary: document.getElementById("queue-summary-line").textContent,
   summaryHidden: document.getElementById("queue-summary-line").hidden,
@@ -857,7 +937,8 @@ await page.click("#view-toggle");
 const exportShown = await page.evaluate(() => !document.getElementById("view-export").hidden);
 if (!settingsShown) problems.push("gear did not open settings");
 if (!exportShown) problems.push("gear did return to export");
-if (settingsShown && gearLabel !== "Back to export") problems.push(`gear label in settings: ${gearLabel}`);
+if (settingsShown && gearLabel !== "Back to export")
+  problems.push(`gear label in settings: ${gearLabel}`);
 
 // An export that was mid-flight when the popup closed must come back as
 // failed, never completed. Seed that exact session state, reload, and read it.
@@ -913,7 +994,8 @@ console.log("restored queue:", restoredQueue);
 const interrupted = restoredQueue.items.find((item) => item.name === "Interrupted Export");
 const finished = restoredQueue.items.find((item) => item.name === "Finished Export");
 if (interrupted?.status !== "failed") problems.push(`interrupted status ${interrupted?.status}`);
-if (!interrupted?.detail.includes("popup closed")) problems.push(`interrupted detail ${interrupted?.detail}`);
+if (!interrupted?.detail.includes("popup closed"))
+  problems.push(`interrupted detail ${interrupted?.detail}`);
 if (finished?.status !== "completed") problems.push(`finished status ${finished?.status}`);
 if (restoredQueue.badgeHidden) problems.push("failed item did not keep the badge visible");
 if (restoredQueue.badge !== "1") problems.push(`restored badge ${restoredQueue.badge}`);
@@ -922,17 +1004,26 @@ await shot("09-queue-restored");
 // Exercise each export button in the real browser, then check the bytes that
 // reached the isolated downloads directory.
 await page.click("#view-queue-toggle");
-const formats = { stl: ".stl", obj: "-obj.zip", gltf: "-gltf.zip", glb: ".glb", textures: "-textures.zip" };
+const formats = {
+  stl: ".stl",
+  obj: "-obj.zip",
+  gltf: "-gltf.zip",
+  glb: ".glb",
+  textures: "-textures.zip",
+};
 async function auditDownload(provider, format, suffix, expectedBytes = null) {
   const name = `audit-${provider}-${format}`;
   const before = new Set(readdirSync(downloadDir));
-  await page.evaluate(({ format, name }) => {
-    document.querySelector(`input[name="format"][value="${format}"]`).click();
-    const input = document.getElementById("base-name");
-    input.value = name;
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    document.getElementById("convert").click();
-  }, { format, name });
+  await page.evaluate(
+    ({ format, name }) => {
+      document.querySelector(`input[name="format"][value="${format}"]`).click();
+      const input = document.getElementById("base-name");
+      input.value = name;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      document.getElementById("convert").click();
+    },
+    { format, name },
+  );
   await page.waitForFunction(() => document.getElementById("progress").hidden, { timeout: 60000 });
   const status = await page.$eval("#status", (el) => el.textContent);
   const filename = `${name}${suffix}`;
@@ -944,16 +1035,22 @@ async function auditDownload(provider, format, suffix, expectedBytes = null) {
     return;
   }
   const bytes = readFileSync(path.join(downloadDir, files[0]));
-  const valid = expectedBytes ? bytes.equals(expectedBytes)
-    : suffix.endsWith(".zip") ? bytes.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 3, 4]))
-      : suffix === ".glb" ? bytes.subarray(0, 4).toString() === "glTF"
+  const valid = expectedBytes
+    ? bytes.equals(expectedBytes)
+    : suffix.endsWith(".zip")
+      ? bytes.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 3, 4]))
+      : suffix === ".glb"
+        ? bytes.subarray(0, 4).toString() === "glTF"
         : bytes.length >= 84 && bytes.length === 84 + 50 * bytes.readUInt32LE(80);
   if (!valid) problems.push(`${provider} ${format}: invalid downloaded bytes`);
   console.log(`audit ${provider} ${format}: ${bytes.length} bytes, ${valid ? "OK" : "INVALID"}`);
 }
 
 for (const provider of ["tripo", "meshy"]) {
-  await page.evaluate((provider) => document.getElementById(`platform-${provider}`).click(), provider);
+  await page.evaluate(
+    (provider) => document.getElementById(`platform-${provider}`).click(),
+    provider,
+  );
   if (provider === "meshy") await waitMeshyCard();
   else await waitCards();
   const guide = await page.evaluate(() => ({
@@ -965,20 +1062,29 @@ for (const provider of ["tripo", "meshy"]) {
   if (guide.url !== expectedUrl || !guide.copy || !guide.title.toLowerCase().includes(provider)) {
     problems.push(`${provider} guide ${JSON.stringify(guide)}`);
   }
-  await page.waitForFunction(() => !document.getElementById("progress").hidden ? false : document.querySelector(".model") !== null);
+  await page.waitForFunction(() =>
+    !document.getElementById("progress").hidden ? false : document.querySelector(".model") !== null,
+  );
   await page.evaluate(() => document.querySelector(".model").click());
   await page.waitForFunction(() => !document.getElementById("inspect").disabled);
   await page.evaluate(() => document.getElementById("inspect").click());
   await page.waitForFunction(() => document.getElementById("progress").hidden, { timeout: 60000 });
-  const inspected = await page.evaluate(() => ({ tone: document.body.dataset.tone, textures: document.getElementById("texture-list").children.length }));
-  if (inspected.tone !== "ok" || !inspected.textures) problems.push(`${provider} inspect: ${JSON.stringify(inspected)}`);
+  const inspected = await page.evaluate(() => ({
+    tone: document.body.dataset.tone,
+    textures: document.getElementById("texture-list").children.length,
+  }));
+  if (inspected.tone !== "ok" || !inspected.textures)
+    problems.push(`${provider} inspect: ${JSON.stringify(inspected)}`);
   console.log(`audit ${provider} inspect:`, inspected);
   if (provider === "meshy") {
     await page.evaluate(() => document.getElementById("preview-open").click());
-    await page.waitForFunction(() => document.getElementById("preview-image").naturalWidth > 0, { timeout: 45000 });
+    await page.waitForFunction(() => document.getElementById("preview-image").naturalWidth > 0, {
+      timeout: 45000,
+    });
     await page.evaluate(() => document.getElementById("preview-open").click());
   }
-  for (const [format, suffix] of Object.entries(formats)) await auditDownload(provider, format, suffix);
+  for (const [format, suffix] of Object.entries(formats))
+    await auditDownload(provider, format, suffix);
   if (provider === "tripo") {
     await auditDownload(provider, "fbx", ".glb", FIXTURE_GLB);
     nativeFbx = true;
@@ -1003,7 +1109,12 @@ const settingsAudit = await page.evaluate(() => ({
   path: document.getElementById("path-preview").textContent,
   format: document.querySelector('input[name="format"]:checked').value,
 }));
-if (!settingsAudit.ask || !settingsAudit.hidden || settingsAudit.path !== "Downloads/Audit/Models/model.glb" || settingsAudit.format !== "obj") {
+if (
+  !settingsAudit.ask ||
+  !settingsAudit.hidden ||
+  settingsAudit.path !== "Downloads/Audit/Models/model.glb" ||
+  settingsAudit.format !== "obj"
+) {
   problems.push(`settings controls ${JSON.stringify(settingsAudit)}`);
 }
 await page.evaluate(() => {
@@ -1019,7 +1130,8 @@ for (let i = 0; i < 2; i++) {
     png: document.getElementById("png").checked,
     ask: document.getElementById("ask-save").checked,
   }));
-  if (saved.format !== "obj" || saved.png || !saved.ask) problems.push(`settings reload ${i + 1}: ${JSON.stringify(saved)}`);
+  if (saved.format !== "obj" || saved.png || !saved.ask)
+    problems.push(`settings reload ${i + 1}: ${JSON.stringify(saved)}`);
 }
 await page.evaluate(() => {
   document.getElementById("view-toggle").click();
@@ -1031,27 +1143,33 @@ const reset = await page.evaluate(() => ({
   format: document.querySelector('input[name="format"]:checked').value,
   png: document.getElementById("png").checked,
 }));
-if (reset.ask || reset.folder !== "Meshport" || reset.format !== "stl" || !reset.png) problems.push(`reset settings ${JSON.stringify(reset)}`);
+if (reset.ask || reset.folder !== "Meshport" || reset.format !== "stl" || !reset.png)
+  problems.push(`reset settings ${JSON.stringify(reset)}`);
 
 const settingsActions = await page.evaluate(() => {
   thumbnailCache["audit-obsolete"] = "old";
   localStorage.setItem(THUMB_KEY, JSON.stringify(thumbnailCache));
   document.getElementById("clear-previews").click();
-  const cacheCleared = !Object.hasOwn(thumbnailCache, "audit-obsolete")
-    && !Object.hasOwn(JSON.parse(localStorage.getItem(THUMB_KEY) || "{}"), "audit-obsolete");
+  const cacheCleared =
+    !Object.hasOwn(thumbnailCache, "audit-obsolete") &&
+    !Object.hasOwn(JSON.parse(localStorage.getItem(THUMB_KEY) || "{}"), "audit-obsolete");
   const original = chrome.downloads.showDefaultFolder;
   let opened = 0;
-  const spy = () => { opened++; };
+  const spy = () => {
+    opened++;
+  };
   try {
     chrome.downloads.showDefaultFolder = spy;
     // Do not launch a native file manager from a headless test.
-    if (chrome.downloads.showDefaultFolder === spy) document.getElementById("open-downloads").click();
+    if (chrome.downloads.showDefaultFolder === spy)
+      document.getElementById("open-downloads").click();
   } finally {
     chrome.downloads.showDefaultFolder = original;
   }
   return { cacheCleared, opened };
 });
-if (!settingsActions.cacheCleared || settingsActions.opened !== 1) problems.push(`settings actions ${JSON.stringify(settingsActions)}`);
+if (!settingsActions.cacheCleared || settingsActions.opened !== 1)
+  problems.push(`settings actions ${JSON.stringify(settingsActions)}`);
 
 await page.evaluate(() => document.getElementById("view-toggle").click());
 const presetChecks = await page.evaluate(() => {
@@ -1063,8 +1181,12 @@ const presetChecks = await page.evaluate(() => {
   const results = [];
   for (const preset of MeshportExportTools.BUILTIN_PRESETS) {
     choose(preset.id);
-    results.push({ id: preset.id, ok: document.querySelector('input[name="format"]:checked').value === preset.format
-      && document.getElementById("png").checked === preset.png });
+    results.push({
+      id: preset.id,
+      ok:
+        document.querySelector('input[name="format"]:checked').value === preset.format &&
+        document.getElementById("png").checked === preset.png,
+    });
   }
   choose("blender");
   document.getElementById("preset-name").value = "Audit temporary";
@@ -1077,7 +1199,11 @@ const presetChecks = await page.evaluate(() => {
   const deleted = ![...select.options].some((option) => option.value === custom);
   return { results, manualChange, deleted };
 });
-if (presetChecks.results.some((result) => !result.ok) || !presetChecks.manualChange || !presetChecks.deleted) {
+if (
+  presetChecks.results.some((result) => !result.ok) ||
+  !presetChecks.manualChange ||
+  !presetChecks.deleted
+) {
   problems.push(`preset audit ${JSON.stringify(presetChecks)}`);
 }
 
@@ -1086,64 +1212,88 @@ await page.waitForFunction(() => currentModelEntries.some((entry) => entry.url))
 await page.evaluate(async () => {
   const entry = currentModelEntries.find((item) => item.kind === "meshy" && item.url);
   const makeItem = (id, status) => ({
-    id, key: id, name: id, platform: "meshy", format: "stl", status,
-    entry, baseName: id, createdAt: Date.now(), updatedAt: Date.now(), png: false,
+    id,
+    key: id,
+    name: id,
+    platform: "meshy",
+    format: "stl",
+    status,
+    entry,
+    baseName: id,
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+    png: false,
   });
-  await chrome.storage.session.set({ [QUEUE_STORAGE_KEY]: [
-    makeItem("audit-cancel", "waiting"), makeItem("audit-resume", "waiting"), makeItem("audit-retry", "failed"),
-  ] });
+  await chrome.storage.session.set({
+    [QUEUE_STORAGE_KEY]: [
+      makeItem("audit-cancel", "waiting"),
+      makeItem("audit-resume", "waiting"),
+      makeItem("audit-retry", "failed"),
+    ],
+  });
 });
 await page.reload({ waitUntil: "load" });
 await waitMeshyCard();
 await page.evaluate(() => document.getElementById("view-queue-toggle").click());
 await page.waitForSelector('[data-id="audit-cancel"] [data-action="cancel"]');
-await page.evaluate(() => document.querySelector('[data-id="audit-cancel"] [data-action="cancel"]').click());
+await page.evaluate(() =>
+  document.querySelector('[data-id="audit-cancel"] [data-action="cancel"]').click(),
+);
 await page.waitForSelector('[data-id="audit-cancel"][data-status="cancelled"]');
 await page.evaluate(() => document.getElementById("queue-resume").click());
 await page.waitForSelector('[data-id="audit-resume"][data-status="completed"]', { timeout: 60000 });
-await page.evaluate(() => document.querySelector('[data-id="audit-retry"] [data-action="retry"]').click());
+await page.evaluate(() =>
+  document.querySelector('[data-id="audit-retry"] [data-action="retry"]').click(),
+);
 await page.waitForSelector('[data-id="audit-retry"][data-status="completed"]', { timeout: 60000 });
 await page.evaluate(() => document.getElementById("queue-clear").click());
-if (await page.$$("#queue-list .queue-item").then((items) => items.length)) problems.push("queue audit did not clear finished items");
+if (await page.$$("#queue-list .queue-item").then((items) => items.length))
+  problems.push("queue audit did not clear finished items");
 console.log("audit queue: cancel, resume, retry, clear OK");
 
 // Generate a real WebP in Edge and use the converter module to test both
 // switch states, plus extraction of the original texture irrespective of it.
 const sandboxFrame = page.frames().find((frame) => frame.url().endsWith("/sandbox.html"));
 const sourceCube = readFileSync(new URL("../test/fixtures/cube.glb", import.meta.url));
-const pngAudit = await sandboxFrame.evaluate(async (source) => {
-  const { readGlb, makeOutputs } = await import(new URL("sandbox.js", location.href).href);
-  const { json, bin } = readGlb(new Uint8Array(source).buffer);
-  const canvas = new OffscreenCanvas(2, 2);
-  const context = canvas.getContext("2d");
-  context.fillStyle = "#c86531";
-  context.fillRect(0, 0, 2, 2);
-  const webp = new Uint8Array(await (await canvas.convertToBlob({ type: "image/webp" })).arrayBuffer());
-  json.images[0] = { uri: `data:image/webp;base64,${btoa(String.fromCharCode(...webp))}` };
-  json.textures[0].extensions = { EXT_texture_webp: { source: 0 } };
-  delete json.textures[0].source;
-  json.extensionsUsed = [...(json.extensionsUsed || []), "EXT_texture_webp"];
-  json.extensionsRequired = [...(json.extensionsRequired || []), "EXT_texture_webp"];
-  const text = new TextEncoder().encode(JSON.stringify(json));
-  const jsonLength = Math.ceil(text.length / 4) * 4;
-  const bytes = new Uint8Array(28 + jsonLength + bin.length);
-  const view = new DataView(bytes.buffer);
-  view.setUint32(0, 0x46546c67, true);
-  view.setUint32(4, 2, true);
-  view.setUint32(8, bytes.length, true);
-  view.setUint32(12, jsonLength, true);
-  view.setUint32(16, 0x4e4f534a, true);
-  bytes.fill(32, 20, 20 + jsonLength);
-  bytes.set(text, 20);
-  view.setUint32(20 + jsonLength, bin.length, true);
-  view.setUint32(24 + jsonLength, 0x004e4942, true);
-  bytes.set(bin, 28 + jsonLength);
-  const converted = await makeOutputs(bytes.buffer, "gltf", { baseName: "audit", png: true });
-  const unchanged = await makeOutputs(bytes.buffer, "gltf", { baseName: "audit", png: false });
-  const extracted = await makeOutputs(bytes.buffer, "textures", { baseName: "audit", png: true });
-  return [converted, unchanged, extracted].map((result) => result.stats.textures[0].mimeType);
-}, [...sourceCube]);
-if (pngAudit.join(",") !== "image/png,image/webp,image/webp") problems.push(`PNG conversion ${JSON.stringify(pngAudit)}`);
+const pngAudit = await sandboxFrame.evaluate(
+  async (source) => {
+    const { readGlb, makeOutputs } = await import(new URL("sandbox.js", location.href).href);
+    const { json, bin } = readGlb(new Uint8Array(source).buffer);
+    const canvas = new OffscreenCanvas(2, 2);
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#c86531";
+    context.fillRect(0, 0, 2, 2);
+    const webp = new Uint8Array(
+      await (await canvas.convertToBlob({ type: "image/webp" })).arrayBuffer(),
+    );
+    json.images[0] = { uri: `data:image/webp;base64,${btoa(String.fromCharCode(...webp))}` };
+    json.textures[0].extensions = { EXT_texture_webp: { source: 0 } };
+    delete json.textures[0].source;
+    json.extensionsUsed = [...(json.extensionsUsed || []), "EXT_texture_webp"];
+    json.extensionsRequired = [...(json.extensionsRequired || []), "EXT_texture_webp"];
+    const text = new TextEncoder().encode(JSON.stringify(json));
+    const jsonLength = Math.ceil(text.length / 4) * 4;
+    const bytes = new Uint8Array(28 + jsonLength + bin.length);
+    const view = new DataView(bytes.buffer);
+    view.setUint32(0, 0x46546c67, true);
+    view.setUint32(4, 2, true);
+    view.setUint32(8, bytes.length, true);
+    view.setUint32(12, jsonLength, true);
+    view.setUint32(16, 0x4e4f534a, true);
+    bytes.fill(32, 20, 20 + jsonLength);
+    bytes.set(text, 20);
+    view.setUint32(20 + jsonLength, bin.length, true);
+    view.setUint32(24 + jsonLength, 0x004e4942, true);
+    bytes.set(bin, 28 + jsonLength);
+    const converted = await makeOutputs(bytes.buffer, "gltf", { baseName: "audit", png: true });
+    const unchanged = await makeOutputs(bytes.buffer, "gltf", { baseName: "audit", png: false });
+    const extracted = await makeOutputs(bytes.buffer, "textures", { baseName: "audit", png: true });
+    return [converted, unchanged, extracted].map((result) => result.stats.textures[0].mimeType);
+  },
+  [...sourceCube],
+);
+if (pngAudit.join(",") !== "image/png,image/webp,image/webp")
+  problems.push(`PNG conversion ${JSON.stringify(pngAudit)}`);
 console.log("audit PNG conversion and original extraction:", pngAudit);
 
 // Empty-state capture for the visual audit; assertions are already done.

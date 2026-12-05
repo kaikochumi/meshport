@@ -3,9 +3,9 @@
 ## Supported versions
 
 | Version | Supported |
-| --- | --- |
-| 0.5.x | Yes |
-| 0.4.x | No |
+| ------- | --------- |
+| 0.5.x   | Yes       |
+| 0.4.x   | No        |
 
 ## Reporting a vulnerability
 

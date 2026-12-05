@@ -20,7 +20,10 @@ function meshportDeviceId() {
   }
 }
 
-async function studioRequest(path, { headers, method = "GET", body, timeout = 15000, step = "reach Tripo" } = {}) {
+async function studioRequest(
+  path,
+  { headers, method = "GET", body, timeout = 15000, step = "reach Tripo" } = {},
+) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeout);
   let response;
@@ -56,14 +59,15 @@ async function studioRequest(path, { headers, method = "GET", body, timeout = 15
     throw new Error(`Tripo did not allow reading this page. Reload the Tripo tab and try again.`);
   }
   if (!response.ok || payload?.code !== 0) {
-    throw new Error(
-      message || `Tripo returned HTTP ${response.status} when trying to ${step}.`,
-    );
+    throw new Error(message || `Tripo returned HTTP ${response.status} when trying to ${step}.`);
   }
   return payload.data;
 }
 
-async function studioApi(path, { method = "GET", body, timeout = 15000, step = "reach Tripo" } = {}) {
+async function studioApi(
+  path,
+  { method = "GET", body, timeout = 15000, step = "reach Tripo" } = {},
+) {
   const headers = {
     accept: "application/json",
     "x-tripo-device-id": meshportDeviceId(),
@@ -106,8 +110,12 @@ async function fetchLibraryProjects(onProgress = () => {}) {
         offset += batch.length;
         if (added.length) onProgress(added, { scope, loaded: byId.size });
         const total = Number(data?.total);
-        if (!batch.length || batch.length < LIBRARY_PAGE_SIZE
-          || (Number.isFinite(total) && total > 0 && offset >= total)) break;
+        if (
+          !batch.length ||
+          batch.length < LIBRARY_PAGE_SIZE ||
+          (Number.isFinite(total) && total > 0 && offset >= total)
+        )
+          break;
       }
     } catch (error) {
       if (scope === "mine") throw error;
@@ -123,9 +131,8 @@ async function projectDetail(projectId) {
 
 function detailOperator(data) {
   const operator = data?.operator;
-  const operatorId = typeof operator?.operator_id === "string"
-    ? operator.operator_id.trim().slice(0, 128)
-    : "";
+  const operatorId =
+    typeof operator?.operator_id === "string" ? operator.operator_id.trim().slice(0, 128) : "";
   const artifacts = [];
   for (const key of ["Retarget", "retarget", "retarget_model"]) {
     const list = Array.isArray(operator?.[key]) ? operator[key] : [];
@@ -142,9 +149,8 @@ function detailOperator(data) {
       artifacts.push({
         url: url.href,
         stem: tripoFileStem(url.href),
-        operatorId: typeof item?.operator_id === "string"
-          ? item.operator_id.trim().slice(0, 128)
-          : "",
+        operatorId:
+          typeof item?.operator_id === "string" ? item.operator_id.trim().slice(0, 128) : "",
       });
     }
   }
@@ -198,9 +204,7 @@ function collectTripoLinks() {
     add(el.getAttribute("data-model-url"));
   });
 
-  const html = document.documentElement.innerHTML
-    .replaceAll("\\/", "/")
-    .replace(/\\u002f/gi, "/");
+  const html = document.documentElement.innerHTML.replaceAll("\\/", "/").replace(/\\u002f/gi, "/");
   for (const match of html.matchAll(/https?:\/\/[^"'<>\s]+\.glb[^"'<>\s]*/gi)) {
     add(match[0]);
   }
@@ -229,7 +233,8 @@ function report(urls, bindToPage = false) {
 
 function reportResources() {
   if (typeof performance === "undefined") return;
-  const links = performance.getEntriesByType("resource")
+  const links = performance
+    .getEntriesByType("resource")
     .map((entry) => entry.name.split("#")[0])
     .filter((url) => isTripoGlbUrl(url));
   report(links, true);
@@ -284,9 +289,14 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     const requestId = typeof message.requestId === "string" ? message.requestId.slice(0, 64) : "";
     fetchLibraryProjects((projects, info) => {
       if (!requestId) return;
-      chrome.runtime.sendMessage({
-        type: "meshport-library-progress", requestId, projects, info,
-      }).catch(() => {});
+      chrome.runtime
+        .sendMessage({
+          type: "meshport-library-progress",
+          requestId,
+          projects,
+          info,
+        })
+        .catch(() => {});
     })
       .then((projects) => sendResponse({ ok: true, projects }))
       .catch((error) => sendResponse({ ok: false, error: error.message, projects: [] }));
@@ -308,12 +318,14 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 // answers over, so this script reads instead of asking. A direct API call
 // stays as a fallback, stamped with the device id the app itself sends.
 const MESHY_HOST = /(^|\.)meshy\.ai$/i.test(location.hostname);
-const MESHY_TASK_RE = /meshyd-api\/web\/v\d\/tasks\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
+const MESHY_TASK_RE =
+  /meshyd-api\/web\/v\d\/tasks\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
 const MESHY_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const MESHY_TASKS_QUERY = "?excludeWorkspace=true&pageNum=1&pageSize=50"
-  + "&phases=draft&phases=generate&phases=texture&phases=image-to-3d-texture&phases=stylize"
-  + "&phases=animate&phases=auto-uv&phases=part-segmentation&phases=model-edit&phases=relief"
-  + "&sortBy=-created_at";
+const MESHY_TASKS_QUERY =
+  "?excludeWorkspace=true&pageNum=1&pageSize=50" +
+  "&phases=draft&phases=generate&phases=texture&phases=image-to-3d-texture&phases=stylize" +
+  "&phases=animate&phases=auto-uv&phases=part-segmentation&phases=model-edit&phases=relief" +
+  "&sortBy=-created_at";
 
 // Every workspace API call carries the device id the app keeps in
 // localStorage, with a cookie of the same name as fallback. Without it the
@@ -343,10 +355,13 @@ window.addEventListener("message", (event) => {
   const acceptedStatus = (value) => {
     if (!value || !MESHY_ID_RE.test(value.id || "")) return null;
     const modelUrl = meshyAssetUrl(value.modelUrl);
-    return modelUrl ? {
-      id: value.id.toLowerCase(), modelUrl,
-      previewUrl: safeMeshyPreview(value.previewUrl),
-    } : null;
+    return modelUrl
+      ? {
+          id: value.id.toLowerCase(),
+          modelUrl,
+          previewUrl: safeMeshyPreview(value.previewUrl),
+        }
+      : null;
   };
   const status = acceptedStatus(data.status);
   if (status) {
@@ -400,7 +415,9 @@ function meshyOpenTaskId() {
 async function meshyJson(path, step, { method = "GET" } = {}) {
   const deviceId = meshyDeviceId();
   if (!deviceId) {
-    throw new Error("Meshport could not read the Meshy session. Reload the Meshy tab, then rescan.");
+    throw new Error(
+      "Meshport could not read the Meshy session. Reload the Meshy tab, then rescan.",
+    );
   }
   let response;
   try {
@@ -422,12 +439,11 @@ async function meshyJson(path, step, { method = "GET" } = {}) {
   if (!response.ok || payload?.code !== "OK") {
     // The Meshport tag tells a stale injected script from the current one:
     // without it, an old tab and a real failure look identical.
-    const detail = typeof payload?.message === "string" && payload.message
-      ? ` ${payload.message}`
-      : "";
+    const detail =
+      typeof payload?.message === "string" && payload.message ? ` ${payload.message}` : "";
     throw new Error(
-      `Meshy answered HTTP ${response.status} when trying to ${step}${detail}`
-        + ` (Meshport ${chrome.runtime.getManifest().version}). Reload the Meshy tab, then rescan.`,
+      `Meshy answered HTTP ${response.status} when trying to ${step}${detail}` +
+        ` (Meshport ${chrome.runtime.getManifest().version}). Reload the Meshy tab, then rescan.`,
     );
   }
   return payload.result;
@@ -440,8 +456,13 @@ function meshyAssetUrl(value) {
   if (typeof value !== "string" || value.length > 4096) return "";
   try {
     const url = new URL(value);
-    return url.protocol === "https:" && url.hostname === "assets.meshy.ai"
-      && !url.username && !url.password && !url.port ? url.href : "";
+    return url.protocol === "https:" &&
+      url.hostname === "assets.meshy.ai" &&
+      !url.username &&
+      !url.password &&
+      !url.port
+      ? url.href
+      : "";
   } catch {
     return "";
   }
@@ -548,8 +569,16 @@ function mergeMeshyTask(captured, fetched) {
   if (!captured) return fetched;
   if (!fetched) return captured;
   const merged = { ...captured, ...fetched };
-  for (const key of ["name", "status", "phase", "previewUrl", "modelUrl",
-    "triangleCount", "vertexCount", "createdAt"]) {
+  for (const key of [
+    "name",
+    "status",
+    "phase",
+    "previewUrl",
+    "modelUrl",
+    "triangleCount",
+    "vertexCount",
+    "createdAt",
+  ]) {
     if ((merged[key] === "" || merged[key] == null || merged[key] === 0) && captured[key]) {
       merged[key] = captured[key];
     }
@@ -577,21 +606,23 @@ function meshyTaskCreatedAt(task) {
 
 function meshyTaskCounts(task) {
   return {
-    triangles: Number(
-      task?.triangleCount
-        ?? task?.triangle_count
-        ?? task?.faceCount
-        ?? task?.face_count
-        ?? task?.result?.triangleCount
-        ?? task?.result?.faceCount
-        ?? task?.result?.generate?.faceCount,
-    ) || 0,
-    vertices: Number(
-      task?.vertexCount
-        ?? task?.vertex_count
-        ?? task?.result?.vertexCount
-        ?? task?.result?.generate?.vertexCount,
-    ) || 0,
+    triangles:
+      Number(
+        task?.triangleCount ??
+          task?.triangle_count ??
+          task?.faceCount ??
+          task?.face_count ??
+          task?.result?.triangleCount ??
+          task?.result?.faceCount ??
+          task?.result?.generate?.faceCount,
+      ) || 0,
+    vertices:
+      Number(
+        task?.vertexCount ??
+          task?.vertex_count ??
+          task?.result?.vertexCount ??
+          task?.result?.generate?.vertexCount,
+      ) || 0,
   };
 }
 
@@ -627,8 +658,7 @@ function meshyStatusResult(answer) {
 }
 
 async function meshyOpenTask(taskId) {
-  await meshyJson(`/v2/tasks/${taskId}/open`, "open the model", { method: "PUT" })
-    .catch(() => {});
+  await meshyJson(`/v2/tasks/${taskId}/open`, "open the model", { method: "PUT" }).catch(() => {});
 }
 
 async function meshyReadTask(taskId) {
@@ -729,7 +759,9 @@ async function meshyResolveTask(taskId, { fresh = false } = {}) {
 
 async function meshyLibrary() {
   if (!meshyDeviceId()) {
-    throw new Error("Meshport could not read the Meshy session. Reload the Meshy tab, then rescan.");
+    throw new Error(
+      "Meshport could not read the Meshy session. Reload the Meshy tab, then rescan.",
+    );
   }
   // The page list is the only source the extension has for signed links
   // without the workspace bearer token. Give a replay a moment to arrive when
@@ -810,8 +842,10 @@ async function meshyModel() {
   } catch (error) {
     return { ok: false, error: error.message };
   }
-  const task = meshyTaskList.find((item) => item.id === taskId)
-    || { id: taskId, status: "SUCCEEDED" };
+  const task = meshyTaskList.find((item) => item.id === taskId) || {
+    id: taskId,
+    status: "SUCCEEDED",
+  };
   const model = meshyTaskModel(task);
   if (!model) {
     return { ok: false, error: "Meshy has no GLB ready for this model yet." };
@@ -836,11 +870,13 @@ if (MESHY_HOST) {
     }
     if (message?.type === "get-meshy-url" && typeof message.taskId === "string") {
       meshyResolveTask(message.taskId, { fresh: Boolean(message.fresh) })
-        .then((info) => sendResponse({
-          ok: true,
-          url: info.modelUrl,
-          previewUrl: info.previewUrl,
-        }))
+        .then((info) =>
+          sendResponse({
+            ok: true,
+            url: info.modelUrl,
+            previewUrl: info.previewUrl,
+          }),
+        )
         .catch((error) => sendResponse({ ok: false, error: error.message }));
       return true;
     }

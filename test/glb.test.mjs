@@ -15,8 +15,7 @@ import {
 } from "../chrome-extension/sandbox.js";
 
 const TEXTURE_BYTES = new Uint8Array([
-  0x52, 0x49, 0x46, 0x46, 0x04, 0x00, 0x00, 0x00,
-  0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x20,
+  0x52, 0x49, 0x46, 0x46, 0x04, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x20,
 ]);
 
 function pad(buffer, filler) {
@@ -75,17 +74,23 @@ function buildFixture(options = {}) {
     scene: 0,
     scenes: [{ nodes: [0] }],
     nodes: [{ mesh: 0 }],
-    meshes: [{
-      primitives: [{
-        attributes: { POSITION: 0, TEXCOORD_0: 1, TEXCOORD_1: 2, NORMAL: 3 },
-        indices: 4,
-        material: 0,
-      }],
-    }],
-    materials: [{
-      pbrMetallicRoughness: { baseColorTexture },
-      normalTexture: { index: 1 },
-    }],
+    meshes: [
+      {
+        primitives: [
+          {
+            attributes: { POSITION: 0, TEXCOORD_0: 1, TEXCOORD_1: 2, NORMAL: 3 },
+            indices: 4,
+            material: 0,
+          },
+        ],
+      },
+    ],
+    materials: [
+      {
+        pbrMetallicRoughness: { baseColorTexture },
+        normalTexture: { index: 1 },
+      },
+    ],
     // gltfpack stores the image only inside the extension, never in texture.source.
     textures: [
       { extensions: { EXT_texture_webp: { source: 0 } } },
@@ -156,8 +161,14 @@ test("resolveImageIndex reads the EXT_texture_webp source", () => {
 test("extractTextures names textures by material role", () => {
   const { json, bin } = readGlb(buildFixture().glb);
   const textures = extractTextures(json, bin, "hero");
-  assert.deepEqual(textures.map((texture) => texture.name), ["hero_baseColor.webp", "hero_normal.webp"]);
-  assert.deepEqual(textures.map((texture) => texture.role), ["baseColor", "normal"]);
+  assert.deepEqual(
+    textures.map((texture) => texture.name),
+    ["hero_baseColor.webp", "hero_normal.webp"],
+  );
+  assert.deepEqual(
+    textures.map((texture) => texture.role),
+    ["baseColor", "normal"],
+  );
   assert.deepEqual([...textures[0].bytes], [...TEXTURE_BYTES]);
   assert.equal(textures[0].mimeType, "image/webp");
 });
@@ -173,9 +184,11 @@ test("buildObj writes UVs, normals and the mtllib reference", () => {
 });
 
 test("buildObj bakes KHR_texture_transform into the UVs", () => {
-  const { json, bin } = readGlb(buildFixture({
-    transform: { offset: [0.5, 0.25], scale: [2, 1] },
-  }).glb);
+  const { json, bin } = readGlb(
+    buildFixture({
+      transform: { offset: [0.5, 0.25], scale: [2, 1] },
+    }).glb,
+  );
   const obj = buildObj(json, bin, { baseName: "hero" });
   const vt = obj.split("\n").filter((line) => line.startsWith("vt "));
   // (0,0) -> (0.5,0.25) -> flipped V 0.75; (1,0) -> (2.5,0.25) -> flipped V 0.75.
@@ -194,10 +207,15 @@ test("buildObj uses the TEXCOORD set requested by the material", () => {
 test("buildMtl points at the exported texture files", () => {
   const { json, bin } = readGlb(buildFixture().glb);
   const textures = extractTextures(json, bin, "hero");
-  const paths = new Map([[0, {
-    baseColor: "textures/hero_baseColor.webp",
-    normal: "textures/hero_normal.webp",
-  }]]);
+  const paths = new Map([
+    [
+      0,
+      {
+        baseColor: "textures/hero_baseColor.webp",
+        normal: "textures/hero_normal.webp",
+      },
+    ],
+  ]);
   const mtl = buildMtl(json, paths);
   assert.match(mtl, /^newmtl material_0$/m);
   assert.match(mtl, /^map_Kd textures\/hero_baseColor\.webp$/m);
@@ -238,7 +256,9 @@ test("buildGltfPackage preserves the WebP extension when textures stay WebP", ()
 test("buildGltfPackage replaces the WebP extension after PNG conversion", () => {
   const { json, bin } = readGlb(buildFixture().glb);
   const textures = extractTextures(json, bin, "hero").map((texture) => ({
-    ...texture, mimeType: "image/png", name: texture.name.replace(/\.webp$/, ".png"),
+    ...texture,
+    mimeType: "image/png",
+    name: texture.name.replace(/\.webp$/, ".png"),
   }));
   const out = JSON.parse(buildGltfPackage(json, bin, "hero", textures).json);
   assert.equal(out.extensionsUsed, undefined);
@@ -253,7 +273,10 @@ test("buildGltfPackage preserves a core fallback for optional WebP", () => {
   json.textures[0].source = 2;
   json.textures[1].source = 2;
   json.images.push({ mimeType: "image/png" });
-  const textures = [...extractTextures(json, bin, "hero"), { sourceIndex: 2, mimeType: "image/png", name: "fallback.png" }];
+  const textures = [
+    ...extractTextures(json, bin, "hero"),
+    { sourceIndex: 2, mimeType: "image/png", name: "fallback.png" },
+  ];
   const out = JSON.parse(buildGltfPackage(json, bin, "hero", textures).json);
   assert.deepEqual(out.extensionsUsed, ["EXT_texture_webp"]);
   assert.equal(out.extensionsRequired, undefined);
@@ -292,10 +315,10 @@ test("makeOutputs builds a texture-only archive", async () => {
   const { glb } = buildFixture();
   const result = await makeOutputs(glb, "textures", { baseName: "hero" });
   const entries = readZip(result.bytes);
-  assert.deepEqual([...entries.keys()], [
-    "hero/textures/hero_baseColor.webp",
-    "hero/textures/hero_normal.webp",
-  ]);
+  assert.deepEqual(
+    [...entries.keys()],
+    ["hero/textures/hero_baseColor.webp", "hero/textures/hero_normal.webp"],
+  );
 });
 
 test("makeOutputs keeps STL and GLB unchanged in structure", async () => {

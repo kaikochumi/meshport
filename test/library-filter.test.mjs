@@ -2,11 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import "../chrome-extension/library-filter.js";
 
-const {
-  filterLibraryEntries,
-  libraryEntryDate,
-  librarySearchText,
-} = globalThis.MeshportLibraryFilter;
+const { filterLibraryEntries, libraryEntryDate, librarySearchText } =
+  globalThis.MeshportLibraryFilter;
 
 const entries = [
   { key: "street", name: "Street Van", createdAt: "2026-11-15T10:00:00.000Z" },
@@ -28,14 +25,14 @@ test("search treats accents and plain letters as the same", () => {
 });
 
 test("an empty query returns every entry, newest first", () => {
-  assert.deepEqual(
-    keys(filterLibraryEntries(entries)),
-    ["street", "cafe", "survivor", "mesh"],
-  );
+  assert.deepEqual(keys(filterLibraryEntries(entries)), ["street", "cafe", "survivor", "mesh"]);
 });
 
 test("date sort understands ISO strings, seconds and milliseconds", () => {
-  assert.equal(libraryEntryDate({ createdAt: "2026-11-15T10:00:00.000Z" }), Date.parse("2026-11-15T10:00:00.000Z"));
+  assert.equal(
+    libraryEntryDate({ createdAt: "2026-11-15T10:00:00.000Z" }),
+    Date.parse("2026-11-15T10:00:00.000Z"),
+  );
   assert.equal(libraryEntryDate({ createdAt: 1763200000 }), 1763200000000);
   assert.equal(libraryEntryDate({ createdAt: 1763200000000 }), 1763200000000);
   assert.equal(libraryEntryDate({ createdAt: "1763200000000" }), 1763200000000);
