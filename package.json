@@ -1,6 +1,6 @@
 {
   "name": "meshport",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "Browser extension that exports Tripo Studio and Meshy models to STL, OBJ, glTF, GLB, native Tripo FBX, or textures.",

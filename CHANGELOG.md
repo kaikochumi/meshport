@@ -2,6 +2,24 @@
 
 All notable changes to Meshport are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.1.0] - 2026-12-04
+
+### Changed
+
+- Redesigned Settings with clearer download options, a live folder path preview, format cards, and easier access to maintenance tools.
+- Added short explanations for each export format so you can choose the right file for printing, Blender, or real-time 3D projects.
+- Added subtle popup transitions that respect your system's reduced-motion setting.
+- Improved the README with a clearer download button, installation instructions, and practical fixes for common export and library issues.
+
+### Fixed
+
+- FBX and Tripo-only presets are now hidden when using Meshy. If FBX was selected, Meshport switches to STL automatically. Saved presets remain available when you return to Tripo.
+
+### Development
+
+- Added ESLint and consistent formatting checks. CI now runs unit and browser tests on Node 22 and 24.
+- Expanded browser tests for Settings, platform switching, format selection, and reduced motion.
+
 ## [1.0.0] - 2026-12-01
 
 ### Added
