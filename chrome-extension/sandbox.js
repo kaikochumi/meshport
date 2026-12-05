@@ -5,7 +5,9 @@ let cachedKey = "";
 async function getTripoLoader() {
   if (!loaderPromise) {
     loaderPromise = import("./vendor/tripo_loader.js").catch((error) => {
-      throw new Error(`The Tripo decoder is missing or could not be loaded. Run npm run build:vendor, then reload the extension. Details: ${error.message}`);
+      throw new Error(
+        `The Tripo decoder is missing or could not be loaded. Run npm run build:vendor, then reload the extension. Details: ${error.message}`,
+      );
     });
   }
   return loaderPromise;
@@ -91,10 +93,13 @@ function extensionFor(mimeType) {
 
 function sniffMime(bytes) {
   if (bytes.length >= 8) {
-    if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "image/png";
+    if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47)
+      return "image/png";
     if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
-    if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46) return "image/webp";
-    if (bytes[0] === 0xab && bytes[1] === 0x4b && bytes[2] === 0x54 && bytes[3] === 0x58) return "image/ktx2";
+    if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46)
+      return "image/webp";
+    if (bytes[0] === 0xab && bytes[1] === 0x4b && bytes[2] === 0x54 && bytes[3] === 0x58)
+      return "image/ktx2";
   }
   return "application/octet-stream";
 }
@@ -198,7 +203,10 @@ function imagePayload(gltf, bin, imageIndex) {
   if (typeof image.uri === "string" && image.uri.startsWith("data:")) {
     const decoded = decodeDataUri(image.uri);
     if (!decoded) return null;
-    return { mimeType: image.mimeType || decoded.mimeType || sniffMime(decoded.bytes), bytes: decoded.bytes };
+    return {
+      mimeType: image.mimeType || decoded.mimeType || sniffMime(decoded.bytes),
+      bytes: decoded.bytes,
+    };
   }
   return null;
 }
@@ -207,7 +215,8 @@ function extractTextures(gltf, bin, baseName) {
   const assignments = textureAssignments(gltf);
   const usersByImage = new Map();
   for (const assignment of assignments) {
-    if (!usersByImage.has(assignment.imageIndex)) usersByImage.set(assignment.imageIndex, new Set());
+    if (!usersByImage.has(assignment.imageIndex))
+      usersByImage.set(assignment.imageIndex, new Set());
     usersByImage.get(assignment.imageIndex).add(assignment.materialIndex);
   }
 
@@ -230,9 +239,10 @@ function extractTextures(gltf, bin, baseName) {
       role = assignment.role;
       materialIndex = assignment.materialIndex;
       const shared = materialUsers && materialUsers.size > 1;
-      base = materials.length > 1 && !shared
-        ? `${baseName}_m${materialIndex}_${role}`
-        : `${baseName}_${role}`;
+      base =
+        materials.length > 1 && !shared
+          ? `${baseName}_m${materialIndex}_${role}`
+          : `${baseName}_${role}`;
     } else {
       base = `${baseName}_image_${imageIndex + 1}`;
     }
@@ -346,15 +356,35 @@ function matrixFromNode(node) {
   const s = node.scale || [1, 1, 1];
   const q = node.rotation || [0, 0, 0, 1];
   const [x, y, z, w] = q;
-  const x2 = x + x, y2 = y + y, z2 = z + z;
-  const xx = x * x2, xy = x * y2, xz = x * z2;
-  const yy = y * y2, yz = y * z2, zz = z * z2;
-  const wx = w * x2, wy = w * y2, wz = w * z2;
+  const x2 = x + x,
+    y2 = y + y,
+    z2 = z + z;
+  const xx = x * x2,
+    xy = x * y2,
+    xz = x * z2;
+  const yy = y * y2,
+    yz = y * z2,
+    zz = z * z2;
+  const wx = w * x2,
+    wy = w * y2,
+    wz = w * z2;
   return [
-    (1 - yy - zz) * s[0], (xy - wz) * s[1], (xz + wy) * s[2], t[0],
-    (xy + wz) * s[0], (1 - xx - zz) * s[1], (yz - wx) * s[2], t[1],
-    (xz - wy) * s[0], (yz + wx) * s[1], (1 - xx - yy) * s[2], t[2],
-    0, 0, 0, 1,
+    (1 - yy - zz) * s[0],
+    (xy - wz) * s[1],
+    (xz + wy) * s[2],
+    t[0],
+    (xy + wz) * s[0],
+    (1 - xx - zz) * s[1],
+    (yz - wx) * s[2],
+    t[1],
+    (xz - wy) * s[0],
+    (yz + wx) * s[1],
+    (1 - xx - yy) * s[2],
+    t[2],
+    0,
+    0,
+    0,
+    1,
   ];
 }
 
@@ -375,14 +405,20 @@ function transformDirection(m, v) {
 }
 
 function matrixDeterminant(m) {
-  return m[0] * (m[5] * m[10] - m[6] * m[9])
-    - m[1] * (m[4] * m[10] - m[6] * m[8])
-    + m[2] * (m[4] * m[9] - m[5] * m[8]);
+  return (
+    m[0] * (m[5] * m[10] - m[6] * m[9]) -
+    m[1] * (m[4] * m[10] - m[6] * m[8]) +
+    m[2] * (m[4] * m[9] - m[5] * m[8])
+  );
 }
 
 function faceNormal(a, b, c) {
-  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
-  const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+  const ux = b[0] - a[0],
+    uy = b[1] - a[1],
+    uz = b[2] - a[2];
+  const vx = c[0] - a[0],
+    vy = c[1] - a[1],
+    vz = c[2] - a[2];
   const nx = uy * vz - uz * vy;
   const ny = uz * vx - ux * vz;
   const nz = ux * vy - uy * vx;
@@ -415,9 +451,10 @@ function describeModel(gltf) {
       const position = primitive.attributes?.POSITION;
       if (position === undefined) continue;
       vertices += gltf.accessors[position]?.count || 0;
-      const count = primitive.indices === undefined
-        ? gltf.accessors[position]?.count || 0
-        : gltf.accessors[primitive.indices]?.count || 0;
+      const count =
+        primitive.indices === undefined
+          ? gltf.accessors[position]?.count || 0
+          : gltf.accessors[primitive.indices]?.count || 0;
       triangles += Math.floor(count / 3);
     }
   }
@@ -445,7 +482,8 @@ function glbToBinaryStl(gltf, bin) {
     for (const primitive of mesh.primitives || []) {
       if (primitive.mode !== undefined && primitive.mode !== 4) continue;
       if (primitive.attributes?.POSITION === undefined) throw new Error("GLB is missing POSITION.");
-      const indices = primitive.indices === undefined ? null : accessorReader(gltf, bin, primitive.indices);
+      const indices =
+        primitive.indices === undefined ? null : accessorReader(gltf, bin, primitive.indices);
       const positions = accessorReader(gltf, bin, primitive.attributes.POSITION);
       triangleCount += Math.floor((indices ? indices.count : positions.count) / 3);
     }
@@ -459,9 +497,12 @@ function glbToBinaryStl(gltf, bin) {
 
   let offset = 84;
   function writeVector(v) {
-    view.setFloat32(offset, v[0], true); offset += 4;
-    view.setFloat32(offset, v[1], true); offset += 4;
-    view.setFloat32(offset, v[2], true); offset += 4;
+    view.setFloat32(offset, v[0], true);
+    offset += 4;
+    view.setFloat32(offset, v[1], true);
+    offset += 4;
+    view.setFloat32(offset, v[2], true);
+    offset += 4;
   }
 
   for (const { node, world } of meshNodes) {
@@ -469,7 +510,8 @@ function glbToBinaryStl(gltf, bin) {
     for (const primitive of mesh.primitives || []) {
       if (primitive.mode !== undefined && primitive.mode !== 4) continue;
       const positions = accessorReader(gltf, bin, primitive.attributes.POSITION);
-      const indices = primitive.indices === undefined ? null : accessorReader(gltf, bin, primitive.indices);
+      const indices =
+        primitive.indices === undefined ? null : accessorReader(gltf, bin, primitive.indices);
       const count = indices ? indices.count : positions.count;
 
       for (let i = 0; i + 2 < count; i += 3) {
@@ -511,19 +553,30 @@ function buildObj(gltf, bin, options) {
 
   for (const { node, world } of meshNodes) {
     const mesh = gltf.meshes[node.mesh];
-    for (let primitiveIndex = 0; primitiveIndex < (mesh.primitives || []).length; primitiveIndex++) {
+    for (
+      let primitiveIndex = 0;
+      primitiveIndex < (mesh.primitives || []).length;
+      primitiveIndex++
+    ) {
       const primitive = mesh.primitives[primitiveIndex];
       if (primitive.mode !== undefined && primitive.mode !== 4) continue;
       if (primitive.attributes?.POSITION === undefined) throw new Error("GLB is missing POSITION.");
 
       const positions = accessorReader(gltf, bin, primitive.attributes.POSITION);
-      const indices = primitive.indices === undefined ? null : accessorReader(gltf, bin, primitive.indices);
+      const indices =
+        primitive.indices === undefined ? null : accessorReader(gltf, bin, primitive.indices);
       const uvInfo = uvInfoForMaterial(gltf, primitive.material);
       const uvAccessor = primitive.attributes[`TEXCOORD_${uvInfo.texCoord}`];
       const uvs = uvAccessor === undefined ? null : accessorReader(gltf, bin, uvAccessor);
-      const normals = primitive.attributes.NORMAL === undefined ? null : accessorReader(gltf, bin, primitive.attributes.NORMAL);
+      const normals =
+        primitive.attributes.NORMAL === undefined
+          ? null
+          : accessorReader(gltf, bin, primitive.attributes.NORMAL);
 
-      const name = sanitize(mesh.name || node.name || `mesh_${objectIndex + 1}`, `mesh_${objectIndex + 1}`);
+      const name = sanitize(
+        mesh.name || node.name || `mesh_${objectIndex + 1}`,
+        `mesh_${objectIndex + 1}`,
+      );
       lines.push(`o ${name}_${primitiveIndex + 1}`);
 
       for (let i = 0; i < positions.count; i++) {
@@ -557,8 +610,8 @@ function buildObj(gltf, bin, options) {
         const c = indices ? indices.get(i + 2)[0] : i + 2;
         lines.push(
           `f ${faceReference(a, vertexOffset, uvs ? uvOffset : null, normals ? normalOffset : null)}` +
-          ` ${faceReference(b, vertexOffset, uvs ? uvOffset : null, normals ? normalOffset : null)}` +
-          ` ${faceReference(c, vertexOffset, uvs ? uvOffset : null, normals ? normalOffset : null)}`
+            ` ${faceReference(b, vertexOffset, uvs ? uvOffset : null, normals ? normalOffset : null)}` +
+            ` ${faceReference(c, vertexOffset, uvs ? uvOffset : null, normals ? normalOffset : null)}`,
         );
       }
 
@@ -594,11 +647,14 @@ function buildMtl(gltf, texturePaths) {
     if (paths.emissive) {
       lines.push(`map_Ke ${paths.emissive}`);
       const emissive = material.emissiveFactor;
-      if (emissive) lines.push(`Ke ${number(emissive[0])} ${number(emissive[1])} ${number(emissive[2])}`);
+      if (emissive)
+        lines.push(`Ke ${number(emissive[0])} ${number(emissive[1])} ${number(emissive[2])}`);
     }
     if (paths.metallicRoughness) {
       lines.push(`# map_Ks ${paths.metallicRoughness}`);
-      lines.push("# metallic-roughness has no standard MTL slot; the file is included in textures/");
+      lines.push(
+        "# metallic-roughness has no standard MTL slot; the file is included in textures/",
+      );
     }
     lines.push("");
   }
@@ -608,7 +664,9 @@ function buildMtl(gltf, texturePaths) {
 
 function buildGltfPackage(gltf, bin, baseName, textures) {
   const out = JSON.parse(JSON.stringify(gltf));
-  const bySource = new Map(textures.map((texture, index) => [texture.sourceIndex, { index, mimeType: texture.mimeType }]));
+  const bySource = new Map(
+    textures.map((texture, index) => [texture.sourceIndex, { index, mimeType: texture.mimeType }]),
+  );
   const imageExtensions = new Map([
     ["image/webp", "EXT_texture_webp"],
     ["image/avif", "EXT_texture_avif"],
@@ -616,7 +674,9 @@ function buildGltfPackage(gltf, bin, baseName, textures) {
   ]);
   const managedExtensions = new Set(imageExtensions.values());
   const used = new Set((out.extensionsUsed || []).filter((name) => !managedExtensions.has(name)));
-  const required = new Set((out.extensionsRequired || []).filter((name) => !managedExtensions.has(name)));
+  const required = new Set(
+    (out.extensionsRequired || []).filter((name) => !managedExtensions.has(name)),
+  );
 
   out.images = textures.map((texture) => ({ name: texture.name, uri: `textures/${texture.name}` }));
 
@@ -754,11 +814,21 @@ async function makeOutputs(glb, format, options) {
   const stats = describeModel(json);
 
   if (format === "glb") {
-    return { fileName: `${baseName}.glb`, mimeType: "model/gltf-binary", bytes: new Uint8Array(glb), stats };
+    return {
+      fileName: `${baseName}.glb`,
+      mimeType: "model/gltf-binary",
+      bytes: new Uint8Array(glb),
+      stats,
+    };
   }
 
   if (format === "stl") {
-    return { fileName: `${baseName}.stl`, mimeType: "model/stl", bytes: new Uint8Array(glbToBinaryStl(json, bin)), stats };
+    return {
+      fileName: `${baseName}.stl`,
+      mimeType: "model/stl",
+      bytes: new Uint8Array(glbToBinaryStl(json, bin)),
+      stats,
+    };
   }
 
   const textures = extractTextures(json, bin, baseName);
@@ -772,7 +842,12 @@ async function makeOutputs(glb, format, options) {
 
   if (format === "textures") {
     if (!textures.length) throw new Error("This model has no embedded textures.");
-    const bytes = buildZip(textures.map((texture) => ({ path: `${baseName}/textures/${texture.name}`, data: texture.bytes })));
+    const bytes = buildZip(
+      textures.map((texture) => ({
+        path: `${baseName}/textures/${texture.name}`,
+        data: texture.bytes,
+      })),
+    );
     return { fileName: `${baseName}-textures.zip`, mimeType: "application/zip", bytes, stats };
   }
 
@@ -782,9 +857,17 @@ async function makeOutputs(glb, format, options) {
     const entries = [
       { path: `${baseName}/${baseName}.obj`, data: new TextEncoder().encode(obj) },
       { path: `${baseName}/${baseName}.mtl`, data: new TextEncoder().encode(mtl) },
-      ...textures.map((texture) => ({ path: `${baseName}/textures/${texture.name}`, data: texture.bytes })),
+      ...textures.map((texture) => ({
+        path: `${baseName}/textures/${texture.name}`,
+        data: texture.bytes,
+      })),
     ];
-    return { fileName: `${baseName}-obj.zip`, mimeType: "application/zip", bytes: buildZip(entries), stats };
+    return {
+      fileName: `${baseName}-obj.zip`,
+      mimeType: "application/zip",
+      bytes: buildZip(entries),
+      stats,
+    };
   }
 
   if (format === "gltf") {
@@ -792,9 +875,17 @@ async function makeOutputs(glb, format, options) {
     const entries = [
       { path: `${baseName}/${baseName}.gltf`, data: new TextEncoder().encode(packageJson.json) },
       { path: `${baseName}/${baseName}.bin`, data: bin },
-      ...textures.map((texture) => ({ path: `${baseName}/textures/${texture.name}`, data: texture.bytes })),
+      ...textures.map((texture) => ({
+        path: `${baseName}/textures/${texture.name}`,
+        data: texture.bytes,
+      })),
     ];
-    return { fileName: `${baseName}-gltf.zip`, mimeType: "application/zip", bytes: buildZip(entries), stats };
+    return {
+      fileName: `${baseName}-gltf.zip`,
+      mimeType: "application/zip",
+      bytes: buildZip(entries),
+      stats,
+    };
   }
 
   throw new Error(`Unsupported output format: ${format}`);
@@ -850,7 +941,8 @@ async function thumbnailSampler(gltf, bin, materialIndex) {
   const fallback = { factor, texture: null, matrix: null, texCoord: 0 };
 
   if (!textureInfo) return fallback;
-  if (typeof createImageBitmap !== "function" || typeof OffscreenCanvas !== "function") return fallback;
+  if (typeof createImageBitmap !== "function" || typeof OffscreenCanvas !== "function")
+    return fallback;
 
   const imageIndex = resolveImageIndex(gltf, textureInfo.index);
   if (imageIndex < 0) return fallback;
@@ -887,8 +979,10 @@ function sampleThumbnailColor(sampler, uv) {
   const transformed = applyUvTransform(sampler.matrix, uv);
   const x = ((transformed[0] % 1) + 1) % 1;
   const y = ((transformed[1] % 1) + 1) % 1;
-  const texel = (Math.min(texture.height - 1, Math.floor(y * texture.height)) * texture.width
-    + Math.min(texture.width - 1, Math.floor(x * texture.width))) * 4;
+  const texel =
+    (Math.min(texture.height - 1, Math.floor(y * texture.height)) * texture.width +
+      Math.min(texture.width - 1, Math.floor(x * texture.width))) *
+    4;
   return [
     (texture.data[texel] / 255) * color[0],
     (texture.data[texel + 1] / 255) * color[1],
@@ -911,7 +1005,8 @@ async function renderThumbnail(gltf, bin, size = 128, options = {}) {
       if (primitive.mode !== undefined && primitive.mode !== 4) continue;
       if (primitive.attributes?.POSITION === undefined) continue;
       const positions = accessorReader(gltf, bin, primitive.attributes.POSITION);
-      const indices = primitive.indices === undefined ? null : accessorReader(gltf, bin, primitive.indices);
+      const indices =
+        primitive.indices === undefined ? null : accessorReader(gltf, bin, primitive.indices);
       triangles += Math.floor((indices ? indices.count : positions.count) / 3);
       parts.push({ primitive, world, positions, indices });
     }
@@ -938,8 +1033,9 @@ async function renderThumbnail(gltf, bin, size = 128, options = {}) {
 
   const spread = Math.max(maxX - minX, maxY - minY) || 1;
   const padding = size * 0.12;
-  const scale = (size - padding * 2) / spread
-    * (Number.isFinite(options.zoom) ? Math.max(0.45, Math.min(3, options.zoom)) : 1);
+  const scale =
+    ((size - padding * 2) / spread) *
+    (Number.isFinite(options.zoom) ? Math.max(0.45, Math.min(3, options.zoom)) : 1);
   const centerX = (minX + maxX) / 2;
   const centerY = (minY + maxY) / 2;
   const project = (point) => {
@@ -950,11 +1046,15 @@ async function renderThumbnail(gltf, bin, size = 128, options = {}) {
     ];
   };
 
-  const materialIndexes = new Set(parts.map((part) => part.primitive.material).filter(Number.isInteger));
+  const materialIndexes = new Set(
+    parts.map((part) => part.primitive.material).filter(Number.isInteger),
+  );
   const samplers = new Map();
-  await Promise.all([...materialIndexes].map(async (index) => {
-    samplers.set(index, await thumbnailSampler(gltf, bin, index));
-  }));
+  await Promise.all(
+    [...materialIndexes].map(async (index) => {
+      samplers.set(index, await thumbnailSampler(gltf, bin, index));
+    }),
+  );
   const neutral = { factor: [0.82, 0.86, 0.78, 1], texture: null, matrix: null, texCoord: 0 };
   const light = [-0.34, 0.58, 0.74];
   const lightLength = Math.hypot(...light);
@@ -1002,8 +1102,10 @@ async function renderThumbnail(gltf, bin, size = 128, options = {}) {
         ]);
       }
 
-      context.fillStyle = `rgb(${Math.min(255, Math.round(color[0] * 255 * shade))},${
-        Math.min(255, Math.round(color[1] * 255 * shade))},${Math.min(255, Math.round(color[2] * 255 * shade))})`;
+      context.fillStyle = `rgb(${Math.min(255, Math.round(color[0] * 255 * shade))},${Math.min(
+        255,
+        Math.round(color[1] * 255 * shade),
+      )},${Math.min(255, Math.round(color[2] * 255 * shade))})`;
       context.beginPath();
       context.moveTo(a[0], a[1]);
       context.lineTo(b[0], b[1]);
@@ -1017,7 +1119,9 @@ async function renderThumbnail(gltf, bin, size = 128, options = {}) {
 }
 
 function exactBytes(bytes) {
-  return bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength ? bytes : bytes.slice();
+  return bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength
+    ? bytes
+    : bytes.slice();
 }
 
 async function handleSandboxMessage(event) {
@@ -1057,7 +1161,11 @@ async function handleSandboxMessage(event) {
         size: texture.bytes.length,
       }));
       const previews = await buildPreviews(textures);
-      event.source.postMessage({ id: data.id, ok: true, stats, previews }, event.origin, previews.map((preview) => preview.thumb));
+      event.source.postMessage(
+        { id: data.id, ok: true, stats, previews },
+        event.origin,
+        previews.map((preview) => preview.thumb),
+      );
       return;
     }
 
@@ -1072,10 +1180,13 @@ async function handleSandboxMessage(event) {
         result: { fileName: result.fileName, mimeType: result.mimeType, bytes },
       },
       event.origin,
-      [bytes.buffer]
+      [bytes.buffer],
     );
   } catch (error) {
-    event.source.postMessage({ id: data.id, ok: false, error: error.message || String(error) }, event.origin);
+    event.source.postMessage(
+      { id: data.id, ok: false, error: error.message || String(error) },
+      event.origin,
+    );
   }
 }
 

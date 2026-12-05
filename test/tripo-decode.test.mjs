@@ -17,7 +17,7 @@ import { decodeTripoGlb } from "../chrome-extension/vendor/tripo_loader.js";
 const fixtureBytes = await readFile(new URL("./fixtures/cube-meshopt.glb", import.meta.url));
 const FIXTURE = fixtureBytes.buffer.slice(
   fixtureBytes.byteOffset,
-  fixtureBytes.byteOffset + fixtureBytes.byteLength
+  fixtureBytes.byteOffset + fixtureBytes.byteLength,
 );
 
 function objBounds(obj) {
@@ -64,14 +64,17 @@ test("decoded cube keeps its geometry and texture", async () => {
   const textures = extractTextures(json, bin, "cube");
   assert.equal(textures.length, 1);
   assert.equal(textures[0].mimeType, "image/png");
-  assert.deepEqual([...textures[0].bytes.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  assert.deepEqual(
+    [...textures[0].bytes.subarray(0, 8)],
+    [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+  );
 });
 
 test("decoded geometry matches the uncompressed cube", async () => {
   const sourceBytes = await readFile(new URL("./fixtures/cube.glb", import.meta.url));
   const source = sourceBytes.buffer.slice(
     sourceBytes.byteOffset,
-    sourceBytes.byteOffset + sourceBytes.byteLength
+    sourceBytes.byteOffset + sourceBytes.byteLength,
   );
   const clean = await decodeTripoGlb(FIXTURE);
   const sourceGlb = readGlb(source);
@@ -136,10 +139,12 @@ test("GLB export writes the cleaned model", async () => {
   const clean = await decodeTripoGlb(FIXTURE);
   const result = await makeOutputs(clean, "glb", { baseName: "cube" });
   assert.equal(result.fileName, "cube.glb");
-  const { json } = readGlb(result.bytes.buffer.slice(
-    result.bytes.byteOffset,
-    result.bytes.byteOffset + result.bytes.byteLength
-  ));
+  const { json } = readGlb(
+    result.bytes.buffer.slice(
+      result.bytes.byteOffset,
+      result.bytes.byteOffset + result.bytes.byteLength,
+    ),
+  );
   assert.equal(json.extensionsUsed?.includes("EXT_meshopt_compression"), false);
   assert.equal(describeModel(json).triangles, 12);
 });
@@ -159,10 +164,12 @@ test("sandbox answers the ready ping", async () => {
     source,
     origin: "chrome-extension://abc",
   });
-  assert.deepEqual(replies, [{
-    message: { type: "pong", id: "p1" },
-    origin: "chrome-extension://abc",
-  }]);
+  assert.deepEqual(replies, [
+    {
+      message: { type: "pong", id: "p1" },
+      origin: "chrome-extension://abc",
+    },
+  ]);
 });
 
 test("sandbox converts a request from the popup", async () => {

@@ -3,8 +3,11 @@ function isTripoGlbUrl(value) {
   try {
     const url = new URL(value, globalThis.location?.href || "https://studio.tripo3d.ai/");
     const host = url.hostname.toLowerCase();
-    const onTripo = host === "tripo3d.ai" || host.endsWith(".tripo3d.ai")
-      || host === "tripo3d.com" || host.endsWith(".tripo3d.com");
+    const onTripo =
+      host === "tripo3d.ai" ||
+      host.endsWith(".tripo3d.ai") ||
+      host === "tripo3d.com" ||
+      host.endsWith(".tripo3d.com");
     if (!onTripo || !/\.glb$/i.test(url.pathname)) return false;
     const name = decodeURIComponent(url.pathname.split("/").pop() || "");
     return /^tripo_(?:[a-z0-9]+_)*model_/i.test(name);
@@ -26,8 +29,9 @@ function tripoFileStem(value) {
 }
 
 function tripoModelMatchesStem(value, stems) {
-  const list = (Array.isArray(stems) ? stems : [stems])
-    .filter((stem) => typeof stem === "string" && stem.trim());
+  const list = (Array.isArray(stems) ? stems : [stems]).filter(
+    (stem) => typeof stem === "string" && stem.trim(),
+  );
   if (!list.length) return true;
   const stem = tripoFileStem(value).toLowerCase();
   return list.some((item) => item.trim().toLowerCase() === stem);
@@ -181,8 +185,12 @@ async function meshportGlbFromZip(buffer) {
       throw new Error("Tripo sent an encrypted ZIP file.");
     }
     const nameLength = view.getUint16(offset + 28, true);
-    const recordEnd = offset + 46 + nameLength + view.getUint16(offset + 30, true)
-      + view.getUint16(offset + 32, true);
+    const recordEnd =
+      offset +
+      46 +
+      nameLength +
+      view.getUint16(offset + 30, true) +
+      view.getUint16(offset + 32, true);
     if (recordEnd > end) throw new Error("Tripo sent a ZIP file with a broken index.");
     const name = new TextDecoder().decode(bytes.subarray(offset + 46, offset + 46 + nameLength));
     entries.push({

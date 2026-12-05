@@ -86,13 +86,20 @@ function createExportQueue(options = {}) {
   function add(candidates = []) {
     const activeKeys = new Set(
       items
-        .filter((item) => item.status === QUEUE_STATES.waiting || item.status === QUEUE_STATES.processing)
+        .filter(
+          (item) => item.status === QUEUE_STATES.waiting || item.status === QUEUE_STATES.processing,
+        )
         .map((item) => item.key),
     );
     let added = 0;
     for (const candidate of Array.isArray(candidates) ? candidates : []) {
       const key = typeof candidate?.key === "string" ? candidate.key : "";
-      if (!key || activeKeys.has(key) || (candidate.platform != null && !["tripo", "meshy"].includes(candidate.platform))) continue;
+      if (
+        !key ||
+        activeKeys.has(key) ||
+        (candidate.platform != null && !["tripo", "meshy"].includes(candidate.platform))
+      )
+        continue;
       activeKeys.add(key);
       const now = Date.now();
       items.push({
@@ -136,8 +143,14 @@ function createExportQueue(options = {}) {
     if (!item || (item.status !== QUEUE_STATES.failed && item.status !== QUEUE_STATES.cancelled)) {
       return false;
     }
-    if (items.some((other) => other !== item && other.key === item.key
-      && (other.status === QUEUE_STATES.waiting || other.status === QUEUE_STATES.processing))) {
+    if (
+      items.some(
+        (other) =>
+          other !== item &&
+          other.key === item.key &&
+          (other.status === QUEUE_STATES.waiting || other.status === QUEUE_STATES.processing),
+      )
+    ) {
       return false;
     }
     item.status = QUEUE_STATES.waiting;
@@ -151,8 +164,8 @@ function createExportQueue(options = {}) {
     let removed = 0;
     for (let index = items.length - 1; index >= 0; index -= 1) {
       if (
-        items[index].status === QUEUE_STATES.completed
-        || items[index].status === QUEUE_STATES.cancelled
+        items[index].status === QUEUE_STATES.completed ||
+        items[index].status === QUEUE_STATES.cancelled
       ) {
         items.splice(index, 1);
         removed += 1;
@@ -220,7 +233,12 @@ function createExportQueue(options = {}) {
     items.length = 0;
     const activeKeys = new Set();
     for (const raw of stored) {
-      if (!raw || typeof raw !== "object" || (raw.platform != null && !["tripo", "meshy"].includes(raw.platform))) continue;
+      if (
+        !raw ||
+        typeof raw !== "object" ||
+        (raw.platform != null && !["tripo", "meshy"].includes(raw.platform))
+      )
+        continue;
       const status = Object.values(QUEUE_STATES).includes(raw.status)
         ? raw.status
         : QUEUE_STATES.waiting;
@@ -237,8 +255,11 @@ function createExportQueue(options = {}) {
         png: typeof raw.png === "boolean" ? raw.png : undefined,
         format: typeof raw.format === "string" ? raw.format : "stl",
         status: duplicate ? QUEUE_STATES.failed : recovered,
-        detail: duplicate ? "Duplicate active export; retry after the other finishes."
-          : status === QUEUE_STATES.processing ? QUEUE_INTERRUPTED : String(raw.detail || ""),
+        detail: duplicate
+          ? "Duplicate active export; retry after the other finishes."
+          : status === QUEUE_STATES.processing
+            ? QUEUE_INTERRUPTED
+            : String(raw.detail || ""),
         savedAs: String(raw.savedAs || ""),
         baseName: typeof raw.baseName === "string" ? raw.baseName : "",
         createdAt: Number(raw.createdAt) || Date.now(),

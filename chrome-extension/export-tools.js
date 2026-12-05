@@ -16,9 +16,15 @@
   ]);
 
   function safeLabel(value, fallback = "") {
-    return String(value || fallback).replace(/https?:\/\/\S+/gi, "[link]")
-      .replace(/(?:token|signature|api[_-]?key|authorization)=\S+/gi, "[redacted]")
-      .replace(/[\x00-\x1f\x7f]/g, " ").slice(0, 160).trim();
+    return (
+      String(value || fallback)
+        .replace(/https?:\/\/\S+/gi, "[link]")
+        .replace(/(?:token|signature|api[_-]?key|authorization)=\S+/gi, "[redacted]")
+        // eslint-disable-next-line no-control-regex -- Strip control characters from stored labels.
+        .replace(/[\x00-\x1f\x7f]/g, " ")
+        .slice(0, 160)
+        .trim()
+    );
   }
 
   function readArray(store, key) {
@@ -31,7 +37,14 @@
   }
 
   function history(store) {
-    return readArray(store, HISTORY_KEY).filter((item) => item && typeof item === "object" && (item.platform == null || ["tripo", "meshy"].includes(item.platform))).slice(0, HISTORY_LIMIT);
+    return readArray(store, HISTORY_KEY)
+      .filter(
+        (item) =>
+          item &&
+          typeof item === "object" &&
+          (item.platform == null || ["tripo", "meshy"].includes(item.platform)),
+      )
+      .slice(0, HISTORY_LIMIT);
   }
 
   /** Store metadata only. Signed download links and raw model bytes are excluded. */
@@ -56,10 +69,13 @@
   }
 
   function presets(store) {
-    const custom = readArray(store, PRESETS_KEY).filter((item) => item
-      && /^user-[a-zA-Z0-9-]+$/.test(item.id)
-      && FORMATS.has(item.format)
-      && typeof item.name === "string");
+    const custom = readArray(store, PRESETS_KEY).filter(
+      (item) =>
+        item &&
+        /^user-[a-zA-Z0-9-]+$/.test(item.id) &&
+        FORMATS.has(item.format) &&
+        typeof item.name === "string",
+    );
     return [...BUILTIN_PRESETS, ...custom.slice(0, 20)];
   }
 
@@ -118,7 +134,14 @@
   }
 
   root.MeshportExportTools = {
-    BUILTIN_PRESETS, HISTORY_LIMIT, history, recordExport, clearHistory,
-    presets, savePreset, removePreset, diagnostics,
+    BUILTIN_PRESETS,
+    HISTORY_LIMIT,
+    history,
+    recordExport,
+    clearHistory,
+    presets,
+    savePreset,
+    removePreset,
+    diagnostics,
   };
 })(typeof window === "undefined" ? globalThis : window);

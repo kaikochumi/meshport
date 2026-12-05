@@ -170,17 +170,13 @@ chrome.webRequest.onBeforeRequest.addListener(
     if (!isTripoGlbUrl(details.url)) return;
 
     const detail = tabDetailProjects.get(details.tabId);
-    const fresh = detail
-      && Date.now() - detail.at < DETAIL_BIND_TTL
-      && (!documentUrl || !detail.documentUrl || detail.documentUrl === documentUrl);
+    const fresh =
+      detail &&
+      Date.now() - detail.at < DETAIL_BIND_TTL &&
+      (!documentUrl || !detail.documentUrl || detail.documentUrl === documentUrl);
     remember(details.tabId, details.url, fresh ? detail.projectId : "", documentUrl);
   },
-  { urls: [
-    "*://tripo3d.ai/*",
-    "*://*.tripo3d.ai/*",
-    "*://tripo3d.com/*",
-    "*://*.tripo3d.com/*",
-  ] }
+  { urls: ["*://tripo3d.ai/*", "*://*.tripo3d.ai/*", "*://tripo3d.com/*", "*://*.tripo3d.com/*"] },
 );
 
 chrome.tabs.onRemoved.addListener((tabId) => {
@@ -189,10 +185,8 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "remember-tripo-url" && sender.tab?.id !== undefined) {
-    const projectId = typeof message.projectId === "string"
-      ? message.projectId.slice(0, 128)
-      : "";
-    const doc = projectId ? (sender.tab.url || "") : "";
+    const projectId = typeof message.projectId === "string" ? message.projectId.slice(0, 128) : "";
+    const doc = projectId ? sender.tab.url || "" : "";
     remember(sender.tab.id, message.url, projectId, doc);
     sendResponse({ ok: true });
     return;

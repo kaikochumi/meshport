@@ -48,16 +48,22 @@
     window.fetch = function (...args) {
       reportRequest(args[0]);
       const promise = originalFetch.apply(this, args);
-      promise.then((response) => {
-        try {
-          const type = response.headers.get("content-type") || "";
-          if (/json|javascript|text\/plain/i.test(type) && !/event-stream/i.test(type)) {
-            response.clone().text().then(report).catch(() => {});
+      promise
+        .then((response) => {
+          try {
+            const type = response.headers.get("content-type") || "";
+            if (/json|javascript|text\/plain/i.test(type) && !/event-stream/i.test(type)) {
+              response
+                .clone()
+                .text()
+                .then(report)
+                .catch(() => {});
+            }
+          } catch {
+            // Ignore unreadable responses.
           }
-        } catch {
-          // Ignore unreadable responses.
-        }
-      }).catch(() => {});
+        })
+        .catch(() => {});
       return promise;
     };
   }

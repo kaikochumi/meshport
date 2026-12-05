@@ -2,6 +2,7 @@ const linksList = document.getElementById("links");
 const modelCount = document.getElementById("model-count");
 const baseNameInput = document.getElementById("base-name");
 const formatInputs = [...document.querySelectorAll('input[name="format"]')];
+const formatDescription = document.getElementById("format-description");
 const pngCheckbox = document.getElementById("png");
 const pngRow = document.getElementById("png-row");
 const scanButton = document.getElementById("scan");
@@ -25,6 +26,10 @@ const folderField = document.getElementById("folder-field");
 const subfolderInput = document.getElementById("subfolder");
 const pathPreview = document.getElementById("path-preview");
 const saveNote = document.getElementById("save-note");
+const settingsFeedback = document.getElementById("settings-feedback");
+const settingsFeedbackText = document.getElementById("settings-feedback-text");
+const settingsFormatDescription = document.getElementById("settings-format-description");
+const maintenanceFeedback = document.getElementById("maintenance-feedback");
 const openDownloadsButton = document.getElementById("open-downloads");
 const clearPreviewsButton = document.getElementById("clear-previews");
 const resetSettingsButton = document.getElementById("reset-settings");
@@ -94,7 +99,8 @@ const FORMAT_SAVE = {
   textures: "Saving textures...",
 };
 
-const MODEL_GLYPH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 7.5 12 12 4 7.5Z" fill="currentColor"/><path d="M4 9 11 13v8L4 17Z" fill="currentColor" opacity=".55"/><path d="M20 9 13 13v8l7-4Z" fill="currentColor" opacity=".8"/></svg>';
+const MODEL_GLYPH =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 7.5 12 12 4 7.5Z" fill="currentColor"/><path d="M4 9 11 13v8L4 17Z" fill="currentColor" opacity=".55"/><path d="M20 9 13 13v8l7-4Z" fill="currentColor" opacity=".8"/></svg>';
 
 const PREFS_KEY = "meshport/preferences";
 const SETTINGS_KEY = "meshport/settings/v1";
@@ -124,9 +130,9 @@ let thumbnailObserver = null;
 let currentModelEntries = [];
 let capturedModels = [];
 let learnedOperators = {};
-let idleWaiters = [];
+const idleWaiters = [];
 let scanToken = 0;
-let selectedKeys = new Set();
+const selectedKeys = new Set();
 let libraryQuery = "";
 let librarySort = "date";
 let batchNames = new Set();
@@ -146,14 +152,22 @@ function logDownload(event, data = {}) {
     // Signed CDN URLs may contain temporary access credentials.
     const redact = (value) => {
       if (typeof value === "string") {
-        return value.replace(/https?:\/\/[^\s"'<>]+/gi, "[download link redacted]")
+        return value
+          .replace(/https?:\/\/[^\s"'<>]+/gi, "[download link redacted]")
           .replace(/(token|signature|authorization|api[_-]?key)=([^\s&,]+)/gi, "$1=[redacted]");
       }
       if (Array.isArray(value)) return value.slice(0, 30).map(redact);
       if (value && typeof value === "object") {
-        return Object.fromEntries(Object.entries(value).slice(0, 40)
-          .map(([key, item]) => [key, /url|token|secret|signature|authorization|cookie|key/i.test(key)
-            ? "[redacted]" : redact(item)]));
+        return Object.fromEntries(
+          Object.entries(value)
+            .slice(0, 40)
+            .map(([key, item]) => [
+              key,
+              /url|token|secret|signature|authorization|cookie|key/i.test(key)
+                ? "[redacted]"
+                : redact(item),
+            ]),
+        );
       }
       return value;
     };
@@ -196,7 +210,8 @@ function renderHistory() {
     detail.className = "queue-detail";
     const at = new Date(item.at);
     detail.textContent = `${item.fileName} · ${(item.format || "").toUpperCase()} · ${formatBytes(item.bytes)} · ${
-      Number.isNaN(at.getTime()) ? "Unknown date" : at.toLocaleString()}`;
+      Number.isNaN(at.getTime()) ? "Unknown date" : at.toLocaleString()
+    }`;
     row.append(name, detail);
     historyList.append(row);
   }
@@ -223,7 +238,11 @@ function sandboxReady() {
     function ping() {
       attempts += 1;
       if (attempts > 100) {
-        stop(new Error("The converter sandbox did not load. Reload the extension on the extensions page and try again."));
+        stop(
+          new Error(
+            "The converter sandbox did not load. Reload the extension on the extensions page and try again.",
+          ),
+        );
         return;
       }
       sandboxFrame.contentWindow?.postMessage({ type: "ping", id }, "*");
@@ -352,8 +371,16 @@ function restoreSelection(entries) {
 }
 
 const sourceGuides = {
-  tripo: { title: "Tripo", url: "https://studio.tripo3d.ai/", copy: "Sign in to Tripo Studio, open My Assets, then rescan. Select a model and output format to export." },
-  meshy: { title: "Meshy", url: "https://www.meshy.ai/", copy: "Sign in to Meshy, open your workspace and a finished model, then rescan. Open any model marked as missing a link before exporting it." },
+  tripo: {
+    title: "Tripo",
+    url: "https://studio.tripo3d.ai/",
+    copy: "Open My Assets in Tripo Studio and sign in if needed. Rescan here to find your models.",
+  },
+  meshy: {
+    title: "Meshy",
+    url: "https://www.meshy.ai/",
+    copy: "Open your Meshy workspace and rescan. If a model is missing its download link, open it in Meshy first.",
+  },
 };
 const PLATFORM_KEY = "meshport/platform";
 let platform = loadPlatform();
@@ -398,9 +425,8 @@ function entryMeta(entry) {
   if (entry.kind === "meshy") {
     const tris = Number(entry.counts?.triangles) || 0;
     if (!tris) return "Meshy";
-    const label = tris >= 10000
-      ? `${(tris / 1000).toFixed(1)}k tris`
-      : `${tris.toLocaleString("en-US")} tris`;
+    const label =
+      tris >= 10000 ? `${(tris / 1000).toFixed(1)}k tris` : `${tris.toLocaleString("en-US")} tris`;
     return `Meshy · ${label}`;
   }
   if (entry.kind === "library") {
@@ -507,7 +533,7 @@ function syncBusyUi() {
   scanButton.disabled = active;
   baseNameInput.disabled = active;
   formatInputs.forEach((input) => {
-    input.disabled = active;
+    input.disabled = active || !isFormatAvailable(input.value);
   });
   progress.hidden = !active;
   updateActionState();
@@ -532,6 +558,7 @@ function setScanning(isScanning, text) {
 
 function sanitizeBaseName(value, fallback = "meshport-model") {
   const clean = String(value ?? "")
+    // eslint-disable-next-line no-control-regex -- Strip invalid filename characters.
     .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_")
     .replace(/[. ]+$/g, "")
     .trim();
@@ -561,10 +588,13 @@ function loadPreferences() {
 
 function savePreferences() {
   try {
-    localStorage.setItem(PREFS_KEY, JSON.stringify({
-      format: currentFormat(),
-      png: pngCheckbox.checked,
-    }));
+    localStorage.setItem(
+      PREFS_KEY,
+      JSON.stringify({
+        format: currentFormat(),
+        png: pngCheckbox.checked,
+      }),
+    );
   } catch {
     // Preferences are optional.
   }
@@ -594,7 +624,13 @@ function saveSettings() {
 function cleanSubfolder(value) {
   return String(value || "")
     .split(/[\\/]+/)
-    .map((part) => part.trim().replace(/[<>:"|?*\u0000-\u001f]/g, "").replace(/[. ]+$/, ""))
+    .map((part) =>
+      part
+        .trim()
+        // eslint-disable-next-line no-control-regex -- Strip invalid filename characters.
+        .replace(/[<>:"|?*\u0000-\u001f]/g, "")
+        .replace(/[. ]+$/, ""),
+    )
     .filter((part) => part && part !== "." && part !== "..")
     .join("/")
     .slice(0, 120);
@@ -603,6 +639,11 @@ function cleanSubfolder(value) {
 function downloadPath(filename) {
   const folder = settings.askSave ? "" : cleanSubfolder(settings.subfolder);
   return folder ? `${folder}/${filename}` : filename;
+}
+
+function showSettingsFeedback(message, tone = "ok") {
+  settingsFeedbackText.textContent = message;
+  settingsFeedback.dataset.tone = tone;
 }
 
 function syncSettingsUi() {
@@ -620,9 +661,7 @@ function syncSettingsUi() {
 
 function updatePathPreview() {
   const folder = cleanSubfolder(settings.subfolder);
-  pathPreview.textContent = folder
-    ? `Downloads/${folder}/model.glb`
-    : "Downloads/model.glb";
+  pathPreview.textContent = folder ? `Downloads/${folder}/model.glb` : "Downloads/model.glb";
 }
 
 function updatePreviewCount() {
@@ -669,6 +708,8 @@ function showView(name) {
   if (isSettings) {
     updatePathPreview();
     updatePreviewCount();
+    showSettingsFeedback("Auto-save on");
+    maintenanceFeedback.hidden = true;
   }
   if (isQueue) renderQueue();
   if (isHistory) renderHistory();
@@ -682,9 +723,12 @@ function scanPageForTripoLinks() {
       const url = new URL(value, location.href);
       const host = url.hostname.toLowerCase();
       if (
-        host !== "tripo3d.ai" && !host.endsWith(".tripo3d.ai")
-        && host !== "tripo3d.com" && !host.endsWith(".tripo3d.com")
-      ) return false;
+        host !== "tripo3d.ai" &&
+        !host.endsWith(".tripo3d.ai") &&
+        host !== "tripo3d.com" &&
+        !host.endsWith(".tripo3d.com")
+      )
+        return false;
       if (!/\.glb$/i.test(url.pathname)) return false;
       const name = decodeURIComponent(url.pathname.split("/").pop() || "");
       return /^tripo_(?:[a-z0-9]+_)*model_/i.test(name);
@@ -711,9 +755,7 @@ function scanPageForTripoLinks() {
     add(el.getAttribute("data-url"));
     add(el.getAttribute("data-model-url"));
   });
-  const html = document.documentElement.innerHTML
-    .replaceAll("\\/", "/")
-    .replace(/\\u002f/gi, "/");
+  const html = document.documentElement.innerHTML.replaceAll("\\/", "/").replace(/\\u002f/gi, "/");
   for (const match of html.matchAll(/https?:\/\/[^"'<>\s]+\.glb[^"'<>\s]*/gi)) {
     add(match[0]);
   }
@@ -787,16 +829,18 @@ function saveModelLinks(links) {
 }
 
 async function refreshCapturedModels(tabId) {
-  const response = await chrome.runtime.sendMessage({
-    type: "get-tripo-requests",
-    tabId: Number.isInteger(tabId) ? tabId : -1,
-  }).catch(() => null);
+  const response = await chrome.runtime
+    .sendMessage({
+      type: "get-tripo-requests",
+      tabId: Number.isInteger(tabId) ? tabId : -1,
+    })
+    .catch(() => null);
   const cutoff = Date.now() - MODEL_LINK_TTL;
-  capturedModels = [...(response?.entries || []), ...(response?.recent || [])]
-    .filter((entry) => entry?.url && (entry.capturedAt || 0) >= cutoff);
-  learnedOperators = response?.operators && typeof response.operators === "object"
-    ? response.operators
-    : {};
+  capturedModels = [...(response?.entries || []), ...(response?.recent || [])].filter(
+    (entry) => entry?.url && (entry.capturedAt || 0) >= cutoff,
+  );
+  learnedOperators =
+    response?.operators && typeof response.operators === "object" ? response.operators : {};
   return capturedModels;
 }
 
@@ -820,14 +864,14 @@ function acceptedStems(entry) {
 function capturedLinkFor(projectId, stems = []) {
   if (!projectId || !stems.length) return "";
   const cutoff = Date.now() - MODEL_LINK_TTL;
-  const matches = capturedModels
-    .filter((entry) => entry?.url
-      && (entry.capturedAt || 0) >= cutoff
-      && tripoModelMatchesStem(entry.url, stems)
-      && (entry.projectId === projectId
-        || tripoProjectIdFromUrl(entry.doc || "") === projectId));
-  const confirmed = matches
-    .filter((entry) => tripoProjectIdFromUrl(entry.doc || "") === projectId);
+  const matches = capturedModels.filter(
+    (entry) =>
+      entry?.url &&
+      (entry.capturedAt || 0) >= cutoff &&
+      tripoModelMatchesStem(entry.url, stems) &&
+      (entry.projectId === projectId || tripoProjectIdFromUrl(entry.doc || "") === projectId),
+  );
+  const confirmed = matches.filter((entry) => tripoProjectIdFromUrl(entry.doc || "") === projectId);
   const newest = (list) => [...list].sort((a, b) => (b.capturedAt || 0) - (a.capturedAt || 0))[0];
   return (newest(confirmed) || newest(matches))?.url || "";
 }
@@ -884,10 +928,12 @@ async function openProjectAndCapture(projectId, stems = []) {
   try {
     while (Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, CAPTURE_POLL_MS));
-      const response = await chrome.runtime.sendMessage({
-        type: "get-tripo-requests",
-        tabId: tab.id,
-      }).catch(() => null);
+      const response = await chrome.runtime
+        .sendMessage({
+          type: "get-tripo-requests",
+          tabId: tab.id,
+        })
+        .catch(() => null);
       const fresh = (value) => value?.url && (value.capturedAt || 0) >= startedAt - 1000;
       const own = (response?.entries || []).filter(fresh);
       const others = stems.length ? (response?.recent || []).filter(fresh) : [];
@@ -902,8 +948,12 @@ async function openProjectAndCapture(projectId, stems = []) {
       if (!stems.length) {
         // Without an operator id, only trust files explicitly bound to this
         // project by the browser request observer or its document URL.
-        const firstOwn = own.filter((capture) => capture.projectId === projectId
-          || tripoProjectIdFromUrl(capture.doc || "") === projectId)
+        const firstOwn = own
+          .filter(
+            (capture) =>
+              capture.projectId === projectId ||
+              tripoProjectIdFromUrl(capture.doc || "") === projectId,
+          )
           .sort((a, b) => (a.capturedAt || 0) - (b.capturedAt || 0))[0];
         if (firstOwn?.url) {
           logDownload("helper-first-glb", { url: firstOwn.url });
@@ -960,8 +1010,13 @@ async function getLibraryFromTab(onProgress = () => {}) {
   const requestId = crypto.randomUUID();
   const projectsById = new Map();
   const receiveProgress = (message, sender) => {
-    if (message?.type !== "meshport-library-progress" || message.requestId !== requestId
-      || sender?.tab?.id !== tab.id || !Array.isArray(message.projects)) return;
+    if (
+      message?.type !== "meshport-library-progress" ||
+      message.requestId !== requestId ||
+      sender?.tab?.id !== tab.id ||
+      !Array.isArray(message.projects)
+    )
+      return;
     for (const project of message.projects) {
       if (typeof project?.id === "string") projectsById.set(project.id, project);
     }
@@ -996,25 +1051,17 @@ async function resolveLibraryEntry(entry, force = false) {
     entry.url = "";
     entry.resolvedAt = 0;
   }
-  if (
-    !force
-    && entry.url
-    && Date.now() - (entry.resolvedAt || 0) < MODEL_LINK_TTL
-  ) {
+  if (!force && entry.url && Date.now() - (entry.resolvedAt || 0) < MODEL_LINK_TTL) {
     return entry.url;
   }
 
   const links = loadModelLinks();
   const cached = links[entry.projectId];
   const cachedStem = cached?.stem || tripoFileStem(cached?.url);
-  const cachedMatches = !entry.stem
-    || (cachedStem ? entry.stem === cachedStem : tripoModelMatchesStem(cached?.url, entry.stem));
-  if (
-    !force
-    && cached?.url
-    && Date.now() - (cached.at || 0) < MODEL_LINK_TTL
-    && cachedMatches
-  ) {
+  const cachedMatches =
+    !entry.stem ||
+    (cachedStem ? entry.stem === cachedStem : tripoModelMatchesStem(cached?.url, entry.stem));
+  if (!force && cached?.url && Date.now() - (cached.at || 0) < MODEL_LINK_TTL && cachedMatches) {
     entry.url = cached.url;
     entry.stem = entry.stem || cachedStem;
     entry.operatorId = entry.operatorId || cached.operatorId || "";
@@ -1110,7 +1157,9 @@ async function getLinksFromActiveTab() {
     }
   };
 
-  const remembered = await chrome.runtime.sendMessage({ type: "get-tripo-requests", tabId: tab.id }).catch(() => null);
+  const remembered = await chrome.runtime
+    .sendMessage({ type: "get-tripo-requests", tabId: tab.id })
+    .catch(() => null);
   for (const entry of remembered?.entries || []) add(entry.url, entry.capturedAt || 0);
   for (const entry of remembered?.recent || []) add(entry.url, entry.capturedAt || 0);
 
@@ -1312,7 +1361,9 @@ function renderModels() {
     button.setAttribute("aria-selected", "false");
     button.tabIndex = -1;
     button.style.setProperty("--i", String(Math.min(index, 8)));
-    button.title = needsLink ? entryTitle(entry) : entryTitle(entry) + ". Double-click to download in the current format.";
+    button.title = needsLink
+      ? entryTitle(entry)
+      : entryTitle(entry) + ". Double-click to download in the current format.";
 
     const thumb = document.createElement("span");
     thumb.className = "model-thumb";
@@ -1325,9 +1376,7 @@ function renderModels() {
     name.textContent = entryTitle(entry);
     const meta = document.createElement("span");
     meta.className = "model-meta";
-    meta.textContent = needsLink
-      ? meshyNeedsLinkMeta(entry)
-      : entryMeta(entry);
+    meta.textContent = needsLink ? meshyNeedsLinkMeta(entry) : entryMeta(entry);
     text.append(name, meta);
 
     const pick = document.createElement("label");
@@ -1398,27 +1447,30 @@ function updateSelectionUi() {
 
 function primeThumbnails(entries, cards) {
   thumbnailObserver?.disconnect();
-  thumbnailObserver = new IntersectionObserver((records) => {
-    for (const record of records) {
-      if (!record.isIntersecting) continue;
-      const card = record.target;
-      const entry = entries[Number(card.dataset.index)];
-      if (!entry) continue;
-      const key = thumbnailKey(entry);
-      const cached = thumbnailCache[key];
-      if (cached) {
-        setThumbnail(card, cached);
-        thumbnailObserver.unobserve(card);
-        continue;
+  thumbnailObserver = new IntersectionObserver(
+    (records) => {
+      for (const record of records) {
+        if (!record.isIntersecting) continue;
+        const card = record.target;
+        const entry = entries[Number(card.dataset.index)];
+        if (!entry) continue;
+        const key = thumbnailKey(entry);
+        const cached = thumbnailCache[key];
+        if (cached) {
+          setThumbnail(card, cached);
+          thumbnailObserver.unobserve(card);
+          continue;
+        }
+        if (card.dataset.queued === "1") continue;
+        card.dataset.queued = "1";
+        card.classList.add("loading");
+        thumbnailQueue = thumbnailQueue
+          .then(() => generateThumbnail(entry, card, scanToken, key))
+          .catch(() => {});
       }
-      if (card.dataset.queued === "1") continue;
-      card.dataset.queued = "1";
-      card.classList.add("loading");
-      thumbnailQueue = thumbnailQueue
-        .then(() => generateThumbnail(entry, card, scanToken, key))
-        .catch(() => {});
-    }
-  }, { root: linksList, rootMargin: "48px 0px", threshold: 0.01 });
+    },
+    { root: linksList, rootMargin: "48px 0px", threshold: 0.01 },
+  );
 
   cards.forEach((card) => {
     const entry = entries[Number(card.dataset.index)];
@@ -1463,37 +1515,43 @@ function downloadBlob(blob, filename) {
         finish(new Error(`Download interrupted: ${delta.error?.current || "browser error"}.`));
       }
     };
-    const timer = setTimeout(() => {
-      finish(new Error("The browser did not finish the download within 10 minutes."));
-    }, 10 * 60 * 1000);
+    const timer = setTimeout(
+      () => {
+        finish(new Error("The browser did not finish the download within 10 minutes."));
+      },
+      10 * 60 * 1000,
+    );
     chrome.downloads.onChanged.addListener(onChanged);
-    chrome.downloads.download({
-      url: objectUrl,
-      filename: downloadPath(filename),
-      conflictAction: "uniquify",
-      saveAs: Boolean(settings.askSave),
-    }, (startedId) => {
-      const error = chrome.runtime.lastError;
-      if (error || !Number.isInteger(startedId)) {
-        finish(new Error(error?.message || "The browser did not accept the download."));
-        return;
-      }
-      downloadId = startedId;
-      // onChanged can fire before this callback for very small downloads.
-      // This lookup also handles downloads that completed before the listener was ready.
-      chrome.downloads.search({ id: downloadId }, (matches) => {
-        const queryError = chrome.runtime.lastError;
-        if (queryError) {
-          finish(new Error(queryError.message));
+    chrome.downloads.download(
+      {
+        url: objectUrl,
+        filename: downloadPath(filename),
+        conflictAction: "uniquify",
+        saveAs: Boolean(settings.askSave),
+      },
+      (startedId) => {
+        const error = chrome.runtime.lastError;
+        if (error || !Number.isInteger(startedId)) {
+          finish(new Error(error?.message || "The browser did not accept the download."));
           return;
         }
-        const state = matches?.[0]?.state;
-        if (state === "complete") finish();
-        if (state === "interrupted") {
-          finish(new Error(`Download interrupted: ${matches[0].error || "browser error"}.`));
-        }
-      });
-    });
+        downloadId = startedId;
+        // onChanged can fire before this callback for very small downloads.
+        // This lookup also handles downloads that completed before the listener was ready.
+        chrome.downloads.search({ id: downloadId }, (matches) => {
+          const queryError = chrome.runtime.lastError;
+          if (queryError) {
+            finish(new Error(queryError.message));
+            return;
+          }
+          const state = matches?.[0]?.state;
+          if (state === "complete") finish();
+          if (state === "interrupted") {
+            finish(new Error(`Download interrupted: ${matches[0].error || "browser error"}.`));
+          }
+        });
+      },
+    );
   });
 }
 
@@ -1536,10 +1594,12 @@ async function fetchArrayBuffer(url, owner = "Tripo") {
     if (response.status === 403) throw new Error(`The ${owner} download link expired.`);
     if (!response.ok) throw new Error(`Download failed: ${response.status} ${response.statusText}`);
     const declared = Number(response.headers.get("content-length"));
-    if (declared > MESHPORT_MAX_FILE_BYTES) throw new Error("Model exceeds the 512 MB safety limit.");
+    if (declared > MESHPORT_MAX_FILE_BYTES)
+      throw new Error("Model exceeds the 512 MB safety limit.");
     if (!response.body) {
       const buffer = await response.arrayBuffer();
-      if (buffer.byteLength > MESHPORT_MAX_FILE_BYTES) throw new Error("Model exceeds the 512 MB safety limit.");
+      if (buffer.byteLength > MESHPORT_MAX_FILE_BYTES)
+        throw new Error("Model exceeds the 512 MB safety limit.");
       return buffer;
     }
     const reader = response.body.getReader();
@@ -1550,7 +1610,8 @@ async function fetchArrayBuffer(url, owner = "Tripo") {
         const { done, value } = await reader.read();
         if (done) break;
         size += value.byteLength;
-        if (size > MESHPORT_MAX_FILE_BYTES) throw new Error("Model exceeds the 512 MB safety limit.");
+        if (size > MESHPORT_MAX_FILE_BYTES)
+          throw new Error("Model exceeds the 512 MB safety limit.");
         chunks.push(value);
       }
     } finally {
@@ -1565,7 +1626,9 @@ async function fetchArrayBuffer(url, owner = "Tripo") {
     }
     return output.buffer;
   } catch (error) {
+    // eslint-disable-next-line preserve-caught-error -- Preserve the existing user-facing error.
     if (error.name === "AbortError") throw new Error("Download timed out after 2 minutes.");
+    // eslint-disable-next-line preserve-caught-error -- Preserve the existing user-facing error.
     throw new Error(`Download failed: ${error.message}. Reload the model page and try again.`);
   } finally {
     clearTimeout(timeout);
@@ -1648,6 +1711,7 @@ async function fetchMeshyGlb(entry, allowRefresh = true) {
     setStatus("Refreshing the Meshy link...", "busy");
     const response = await getMeshyUrlResponse(entry.projectId, { fresh: true }).catch(() => null);
     const url = typeof response?.url === "string" ? response.url : "";
+    // eslint-disable-next-line preserve-caught-error -- Preserve the existing user-facing error.
     if (!url) throw new Error("The Meshy link expired. Rescan the Meshy library, then retry.");
     adoptMeshyEntry(entry, url);
     try {
@@ -1771,7 +1835,7 @@ async function fetchEntryBuffer(entry, options = {}) {
 
   setStatus("Tripo stores this model in another format. Opening it to read the GLB...", "busy");
   const captured = await openProjectAndCapture(entry.projectId, acceptedStems(entry));
-  const glb = captured.glb || await fetchGlbFromUrl(captured.url);
+  const glb = captured.glb || (await fetchGlbFromUrl(captured.url));
   if (!glb) throw new Error("Tripo loaded this model without a GLB.");
   logDownload("chosen-helper", { url: captured.url, content: glbContentIds(glb) });
   entry.url = captured.url;
@@ -1803,7 +1867,8 @@ async function fetchNativeModel(entry) {
   return {
     bytes,
     ext,
-    note: ext === "fbx" ? "" : `Tripo keeps this model as ${ext.toUpperCase()}, saved that instead.`,
+    note:
+      ext === "fbx" ? "" : `Tripo keeps this model as ${ext.toUpperCase()}, saved that instead.`,
   };
 }
 
@@ -1821,14 +1886,18 @@ async function runSandboxJob(request, fallbackUrl, entry = null) {
 
 function convertEntry(entry, key, format, buffer, baseName, convertPng = pngCheckbox.checked) {
   const png = (format === "obj" || format === "gltf") && convertPng;
-  return runSandboxJob({
-    type: "convert",
-    key,
-    buffer,
-    format,
-    options: { png, baseName },
-    baseName,
-  }, entry?.url || "", entry);
+  return runSandboxJob(
+    {
+      type: "convert",
+      key,
+      buffer,
+      format,
+      options: { png, baseName },
+      baseName,
+    },
+    entry?.url || "",
+    entry,
+  );
 }
 
 function convertSelected(key, format, buffer, baseName) {
@@ -1855,7 +1924,9 @@ function renderDiagnostics() {
   diagnosticsBox.hidden = !selectedEntry;
   if (!selectedEntry) return;
   const { warnings, errors } = MeshportExportTools.diagnostics(
-    currentFormat(), selectedEntry.kind === "meshy" ? "meshy" : "tripo", lastStats,
+    currentFormat(),
+    selectedEntry.kind === "meshy" ? "meshy" : "tripo",
+    lastStats,
   );
   const items = [
     ...errors.map((text) => ({ text, level: "error" })),
@@ -1876,15 +1947,24 @@ function renderDiagnostics() {
 /** Validate decoded geometry before any conversion or file download. */
 function assertCompatible(format, entry, stats) {
   const { errors } = MeshportExportTools.diagnostics(
-    format, entry.kind === "meshy" ? "meshy" : "tripo", stats,
+    format,
+    entry.kind === "meshy" ? "meshy" : "tripo",
+    stats,
   );
   if (errors.length) throw new Error(errors.join(" "));
 }
 
 async function inspectModel(entry, key, buffer) {
-  return runSandboxJob({
-    type: "inspect", key, buffer, baseName: baseNameFromEntry(entry),
-  }, entry.url || "", entry);
+  return runSandboxJob(
+    {
+      type: "inspect",
+      key,
+      buffer,
+      baseName: baseNameFromEntry(entry),
+    },
+    entry.url || "",
+    entry,
+  );
 }
 
 async function renderInteractivePreview(first = false) {
@@ -1901,14 +1981,22 @@ async function renderInteractivePreview(first = false) {
   try {
     const buffer = first ? await fetchEntryBuffer(entry) : null;
     if (epoch !== previewEpoch || previewPanel.hidden) return;
-    const response = await runSandboxJob({
-      type: "preview", key, buffer, options: { ...previewState },
-    }, entry.url || "", entry);
+    const response = await runSandboxJob(
+      {
+        type: "preview",
+        key,
+        buffer,
+        options: { ...previewState },
+      },
+      entry.url || "",
+      entry,
+    );
     if (epoch === previewEpoch && selectionKey === key && !previewPanel.hidden) {
       previewImage.src = response.thumbnail;
     }
   } catch (error) {
-    if (epoch === previewEpoch && !previewPanel.hidden) setStatus(`Preview: ${error.message}`, "error");
+    if (epoch === previewEpoch && !previewPanel.hidden)
+      setStatus(`Preview: ${error.message}`, "error");
   } finally {
     previewRenderPending = false;
     if (previewRenderScheduled && !previewPanel.hidden) {
@@ -1946,8 +2034,9 @@ function renderTextures(stats, previews) {
 
   for (const texture of textures) {
     const item = document.createElement("li");
-    const preview = previews.find((entry) => entry.name === texture.name)
-      || previews.find((entry) => entry.role === texture.role);
+    const preview =
+      previews.find((entry) => entry.name === texture.name) ||
+      previews.find((entry) => entry.role === texture.role);
 
     if (preview) {
       const url = URL.createObjectURL(new Blob([preview.thumb], { type: "image/webp" }));
@@ -1979,6 +2068,9 @@ function renderTextures(stats, previews) {
 function updateFormatUi() {
   const format = currentFormat();
   convertButton.textContent = FORMAT_LABELS[format] || "Download";
+  formatDescription.textContent =
+    formatInputs.find((input) => input.value === format)?.closest("label").title || "";
+  settingsFormatDescription.textContent = formatDescription.textContent;
   const pngApplies = format === "obj" || format === "gltf";
   pngCheckbox.disabled = !pngApplies;
   pngRow.classList.toggle("disabled", !pngApplies);
@@ -2021,6 +2113,13 @@ function renderMeshyEmpty(message) {
 
 function renderPlatformView() {
   document.body.dataset.platform = platform;
+  for (const input of [...formatInputs, ...defaultFormatInputs]) {
+    const available = isFormatAvailable(input.value);
+    input.closest("label").hidden = !available;
+    input.disabled = !available || (formatInputs.includes(input) && (busy || scanning));
+  }
+  if (!isFormatAvailable(currentFormat())) setFormat("stl");
+  populatePresets(presetSelect.value);
   for (const [name, button] of Object.entries(platformButtons)) {
     button.setAttribute("aria-pressed", String(name === platform));
   }
@@ -2091,7 +2190,7 @@ platformButtons.meshy.addEventListener("click", () => setPlatform("meshy"));
 // signed GLB link.
 async function sendMeshyMessage(type, payload = {}) {
   const MESHY_TAB_URLS = ["*://*.meshy.ai/*"];
-  let tabs = [];
+  let tabs;
   try {
     tabs = await chrome.tabs.query({ url: MESHY_TAB_URLS });
   } catch {
@@ -2119,8 +2218,10 @@ async function sendMeshyMessage(type, payload = {}) {
     }
   }
   throw new Error(
-    responseError
-      || (unreachable ? "Reload the Meshy tab so Meshport can read your session." : "Meshy did not answer."),
+    responseError ||
+      (unreachable
+        ? "Reload the Meshy tab so Meshport can read your session."
+        : "Meshy did not answer."),
   );
 }
 
@@ -2204,9 +2305,7 @@ async function scan() {
     // A platform switch starts a new scan; this one is stale now.
     if (runId !== scanRunId) return;
     const links = linksResult.status === "fulfilled" ? linksResult.value : [];
-    const projects = libraryResult.status === "fulfilled"
-      ? libraryResult.value.projects || []
-      : [];
+    const projects = libraryResult.status === "fulfilled" ? libraryResult.value.projects || [] : [];
     const entries = buildEntries(links, projects);
     if (platform !== "tripo") {
       // The scan finished while the Meshy view was open. Hold the result so
@@ -2219,9 +2318,10 @@ async function scan() {
     entriesByPlatform.tripo = currentModelEntries.slice();
 
     const count = entries.length;
-    const libraryError = libraryResult.status === "rejected"
-      ? libraryResult.reason?.message || "Could not read the Tripo library."
-      : "";
+    const libraryError =
+      libraryResult.status === "rejected"
+        ? libraryResult.reason?.message || "Could not read the Tripo library."
+        : "";
     const cachedLibrary = libraryResult.status === "fulfilled" && libraryResult.value.cached;
 
     if (!count) {
@@ -2275,11 +2375,15 @@ async function reloadActiveTab() {
 
 scanButton.addEventListener("click", scan);
 
+function isFormatAvailable(value) {
+  return platform !== "meshy" || value !== "fbx";
+}
+
 function setFormat(value) {
-  const input = formatInputs.find((entry) => entry.value === value);
-  if (!input) return;
+  const available = isFormatAvailable(value) && formatInputs.some((input) => input.value === value);
+  const input = formatInputs.find((entry) => entry.value === (available ? value : "stl"));
   input.checked = true;
-  const chip = defaultFormatInputs.find((entry) => entry.value === value);
+  const chip = defaultFormatInputs.find((entry) => entry.value === input.value);
   if (chip) chip.checked = true;
   updateFormatUi();
   renderDiagnostics();
@@ -2297,6 +2401,7 @@ formatInputs.forEach((input) => {
 defaultFormatInputs.forEach((input) => {
   input.addEventListener("change", () => {
     setFormat(input.value);
+    showSettingsFeedback("Format saved");
     presetSelect.value = "";
     presetDelete.hidden = true;
   });
@@ -2305,16 +2410,19 @@ defaultFormatInputs.forEach((input) => {
 function populatePresets(selectedId = "") {
   presetSelect.replaceChildren(new Option("Choose a preset", ""));
   for (const preset of MeshportExportTools.presets(localStorage)) {
-    presetSelect.add(new Option(preset.name, preset.id));
+    if (isFormatAvailable(preset.format)) presetSelect.add(new Option(preset.name, preset.id));
   }
-  presetSelect.value = selectedId;
-  presetDelete.hidden = !selectedId.startsWith("user-");
+  presetSelect.value = [...presetSelect.options].some((option) => option.value === selectedId)
+    ? selectedId
+    : "";
+  presetDelete.hidden = !presetSelect.value.startsWith("user-");
 }
 
 presetSelect.addEventListener("change", () => {
-  const preset = MeshportExportTools.presets(localStorage)
-    .find((item) => item.id === presetSelect.value);
-  if (preset) {
+  const preset = MeshportExportTools.presets(localStorage).find(
+    (item) => item.id === presetSelect.value,
+  );
+  if (preset && isFormatAvailable(preset.format)) {
     setFormat(preset.format);
     pngCheckbox.checked = preset.png;
     savePreferences();
@@ -2325,7 +2433,10 @@ presetSelect.addEventListener("change", () => {
 presetSave.addEventListener("click", () => {
   try {
     const preset = MeshportExportTools.savePreset(
-      localStorage, presetName.value, currentFormat(), pngCheckbox.checked,
+      localStorage,
+      presetName.value,
+      currentFormat(),
+      pngCheckbox.checked,
     );
     presetName.value = "";
     populatePresets(preset.id);
@@ -2381,20 +2492,32 @@ previewImage.addEventListener("pointerdown", (event) => {
 previewImage.addEventListener("pointermove", (event) => {
   if (!previewDrag || event.pointerId !== previewDrag.pointerId) return;
   previewState.angle += (event.clientX - previewDrag.x) * 0.012;
-  previewState.elevation = Math.max(-1.45, Math.min(1.45,
-    previewState.elevation + (event.clientY - previewDrag.y) * 0.01));
+  previewState.elevation = Math.max(
+    -1.45,
+    Math.min(1.45, previewState.elevation + (event.clientY - previewDrag.y) * 0.01),
+  );
   previewDrag.x = event.clientX;
   previewDrag.y = event.clientY;
   scheduleInteractivePreview();
 });
-previewImage.addEventListener("pointerup", () => { previewDrag = null; });
-previewImage.addEventListener("pointercancel", () => { previewDrag = null; });
-previewImage.addEventListener("wheel", (event) => {
-  event.preventDefault();
-  previewState.zoom = Math.max(0.45, Math.min(3,
-    previewState.zoom * (event.deltaY > 0 ? 0.9 : 1.1)));
-  scheduleInteractivePreview();
-}, { passive: false });
+previewImage.addEventListener("pointerup", () => {
+  previewDrag = null;
+});
+previewImage.addEventListener("pointercancel", () => {
+  previewDrag = null;
+});
+previewImage.addEventListener(
+  "wheel",
+  (event) => {
+    event.preventDefault();
+    previewState.zoom = Math.max(
+      0.45,
+      Math.min(3, previewState.zoom * (event.deltaY > 0 ? 0.9 : 1.1)),
+    );
+    scheduleInteractivePreview();
+  },
+  { passive: false },
+);
 
 viewToggle.addEventListener("click", () => {
   showView(viewSettings.hidden ? "settings" : "export");
@@ -2404,12 +2527,14 @@ askSaveCheckbox.addEventListener("change", () => {
   settings.askSave = askSaveCheckbox.checked;
   saveSettings();
   syncSettingsUi();
+  showSettingsFeedback("Preference saved");
 });
 
 subfolderInput.addEventListener("input", () => {
   settings.subfolder = cleanSubfolder(subfolderInput.value);
   saveSettings();
   updatePathPreview();
+  showSettingsFeedback("Folder saved");
 });
 
 subfolderInput.addEventListener("blur", () => {
@@ -2420,11 +2545,15 @@ openDownloadsButton.addEventListener("click", () => {
   try {
     chrome.downloads.showDefaultFolder();
   } catch {
-    setStatus("Could not open the Downloads folder.", "error");
+    showSettingsFeedback("Could not open folder", "error");
   }
 });
 
-clearPreviewsButton.addEventListener("click", clearPreviewCache);
+clearPreviewsButton.addEventListener("click", () => {
+  clearPreviewCache();
+  maintenanceFeedback.textContent = "Cache cleared. Previews will rebuild as needed.";
+  maintenanceFeedback.hidden = false;
+});
 
 resetSettingsButton.addEventListener("click", () => {
   settings = { askSave: false, subfolder: "Meshport" };
@@ -2434,6 +2563,8 @@ resetSettingsButton.addEventListener("click", () => {
   presetDelete.hidden = true;
   setFormat("stl");
   syncSettingsUi();
+  maintenanceFeedback.textContent = "Default preferences restored.";
+  maintenanceFeedback.hidden = false;
 });
 
 pngCheckbox.addEventListener("change", () => {
@@ -2564,11 +2695,12 @@ async function runQueueItem(item, { setDetail }) {
     }
     setDetail("Reading the project file...");
     const native = await fetchNativeModel(entry);
-    const mimeType = native.ext === "zip"
-      ? "application/zip"
-      : native.ext === "glb"
-        ? "model/gltf-binary"
-        : "application/octet-stream";
+    const mimeType =
+      native.ext === "zip"
+        ? "application/zip"
+        : native.ext === "glb"
+          ? "model/gltf-binary"
+          : "application/octet-stream";
     const fileName = `${queuedBaseName(item)}.${native.ext}`;
     setDetail(FORMAT_SAVE.fbx || "Saving FBX...");
     await downloadBlob(new Blob([native.bytes], { type: mimeType }), fileName);
@@ -2670,9 +2802,8 @@ function renderQueue() {
   // focused Cancel/Retry button so a running batch does not yank either away.
   const scrollTop = queueList.scrollTop;
   const active = document.activeElement;
-  const focusAction = active?.dataset?.action && queueList.contains(active)
-    ? active.dataset.action
-    : "";
+  const focusAction =
+    active?.dataset?.action && queueList.contains(active) ? active.dataset.action : "";
   const focusId = focusAction ? active.closest(".queue-item")?.dataset.id || "" : "";
 
   queueEmpty.hidden = snapshot.items.length > 0;
@@ -2681,8 +2812,9 @@ function renderQueue() {
   queueList.scrollTop = scrollTop;
 
   if (focusId) {
-    const row = [...queueList.querySelectorAll(".queue-item")]
-      .find((item) => item.dataset.id === focusId);
+    const row = [...queueList.querySelectorAll(".queue-item")].find(
+      (item) => item.dataset.id === focusId,
+    );
     row?.querySelector(`[data-action="${focusAction}"]`)?.focus({ preventScroll: true });
   }
 
@@ -2752,14 +2884,16 @@ function exportSelection() {
     return;
   }
 
-  const added = queue.add(entries.map((entry) => ({
-    entry,
-    key: entryKey(entry),
-    name: entryTitle(entry),
-    platform: entry.kind === "meshy" ? "meshy" : "tripo",
-    format,
-    png: pngCheckbox.checked,
-  })));
+  const added = queue.add(
+    entries.map((entry) => ({
+      entry,
+      key: entryKey(entry),
+      name: entryTitle(entry),
+      platform: entry.kind === "meshy" ? "meshy" : "tripo",
+      format,
+      png: pngCheckbox.checked,
+    })),
+  );
   if (!added) {
     setStatus("Those models are already queued.", "idle");
     showView("queue");
@@ -2816,10 +2950,7 @@ inspectButton.addEventListener("click", async () => {
     lastPreviews = response.previews || [];
     renderTextures(response.stats, lastPreviews);
     const summary = describeStats(response.stats);
-    setStatus(
-      summary ? `${summary}.` : "No embedded textures found in this model.",
-      "ok",
-    );
+    setStatus(summary ? `${summary}.` : "No embedded textures found in this model.", "ok");
   } catch (error) {
     setStatus(`Error: ${error.message}`, "error");
   } finally {
@@ -2845,11 +2976,12 @@ convertButton.addEventListener("click", async () => {
       assertCompatible(format, entry, null);
       setBusy(true, "Reading the project file...");
       const native = await fetchNativeModel(entry);
-      const mimeType = native.ext === "zip"
-        ? "application/zip"
-        : native.ext === "glb"
-          ? "model/gltf-binary"
-          : "application/octet-stream";
+      const mimeType =
+        native.ext === "zip"
+          ? "application/zip"
+          : native.ext === "glb"
+            ? "model/gltf-binary"
+            : "application/octet-stream";
       const fileName = `${currentBaseName(entry)}.${native.ext}`;
       setBusy(true, FORMAT_SAVE.fbx);
       await downloadBlob(new Blob([native.bytes], { type: mimeType }), fileName);
@@ -2878,10 +3010,7 @@ convertButton.addEventListener("click", async () => {
 
     if (textureBox.hidden) renderTextures(response.stats, lastPreviews);
     const summary = describeStats(response.stats);
-    setStatus(
-      `${result.fileName} saved${summary ? ` · ${summary}` : ""}.`,
-      "ok",
-    );
+    setStatus(`${result.fileName} saved${summary ? ` · ${summary}` : ""}.`, "ok");
   } catch (error) {
     logDownload("error", { message: error.message });
     setStatus(`Error: ${error.message}`, "error");

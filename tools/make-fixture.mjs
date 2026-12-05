@@ -1,7 +1,4 @@
-import {
-  Document,
-  NodeIO,
-} from "@gltf-transform/core";
+import { Document, NodeIO } from "@gltf-transform/core";
 import { execFileSync } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -79,12 +76,60 @@ function checkerPixels(size) {
 }
 
 const FACES = [
-  { normal: [0, 0, 1], corners: [[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]] },
-  { normal: [0, 0, -1], corners: [[1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1]] },
-  { normal: [1, 0, 0], corners: [[1, -1, 1], [1, -1, -1], [1, 1, -1], [1, 1, 1]] },
-  { normal: [-1, 0, 0], corners: [[-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1]] },
-  { normal: [0, 1, 0], corners: [[-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1]] },
-  { normal: [0, -1, 0], corners: [[-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1]] },
+  {
+    normal: [0, 0, 1],
+    corners: [
+      [-1, -1, 1],
+      [1, -1, 1],
+      [1, 1, 1],
+      [-1, 1, 1],
+    ],
+  },
+  {
+    normal: [0, 0, -1],
+    corners: [
+      [1, -1, -1],
+      [-1, -1, -1],
+      [-1, 1, -1],
+      [1, 1, -1],
+    ],
+  },
+  {
+    normal: [1, 0, 0],
+    corners: [
+      [1, -1, 1],
+      [1, -1, -1],
+      [1, 1, -1],
+      [1, 1, 1],
+    ],
+  },
+  {
+    normal: [-1, 0, 0],
+    corners: [
+      [-1, -1, -1],
+      [-1, -1, 1],
+      [-1, 1, 1],
+      [-1, 1, -1],
+    ],
+  },
+  {
+    normal: [0, 1, 0],
+    corners: [
+      [-1, 1, 1],
+      [1, 1, 1],
+      [1, 1, -1],
+      [-1, 1, -1],
+    ],
+  },
+  {
+    normal: [0, -1, 0],
+    corners: [
+      [-1, -1, -1],
+      [1, -1, -1],
+      [1, -1, 1],
+      [-1, -1, 1],
+    ],
+  },
 ];
 
 function buildCube() {
@@ -98,7 +143,14 @@ function buildCube() {
     for (const [cornerIndex, corner] of face.corners.entries()) {
       positions.push(...corner);
       normals.push(...face.normal);
-      uvs.push(...[[0, 0], [1, 0], [1, 1], [0, 1]][cornerIndex]);
+      uvs.push(
+        ...[
+          [0, 0],
+          [1, 0],
+          [1, 1],
+          [0, 1],
+        ][cornerIndex],
+      );
     }
     indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }

@@ -6,10 +6,7 @@ import vm from "node:vm";
 // meshy-world.js is a page-world script, not a module. Load it in a small vm
 // context so the real list parser runs, with only its two browser touchpoints
 // stubbed: fetch and postMessage.
-const SOURCE = readFileSync(
-  new URL("../chrome-extension/meshy-world.js", import.meta.url),
-  "utf8",
-);
+const SOURCE = readFileSync(new URL("../chrome-extension/meshy-world.js", import.meta.url), "utf8");
 
 const LIST_URL = "https://www.meshy.ai/meshyd-api/web/v2/tasks?pageNum=1";
 const BASE = "https://assets.meshy.ai/base.glb";
@@ -80,10 +77,12 @@ function task(phase, result, id = "01a1e2b0-1463-7714-9a83-ffb4421ba372") {
 
 test("a texture task exports the textured mesh, not the auto-UV base", async () => {
   const [entry] = await readList({
-    result: [task("texture", {
-      autoUv: { modelUrl: BASE },
-      texture: { modelUrl: TEXTURED },
-    })],
+    result: [
+      task("texture", {
+        autoUv: { modelUrl: BASE },
+        texture: { modelUrl: TEXTURED },
+      }),
+    ],
   });
 
   assert.equal(entry.modelUrl, TEXTURED);
@@ -91,10 +90,12 @@ test("a texture task exports the textured mesh, not the auto-UV base", async () 
 
 test("an auto-UV task keeps the base mesh even when a texture link is present", async () => {
   const [entry] = await readList({
-    result: [task("auto-uv", {
-      autoUv: { modelUrl: BASE },
-      texture: { modelUrl: TEXTURED },
-    })],
+    result: [
+      task("auto-uv", {
+        autoUv: { modelUrl: BASE },
+        texture: { modelUrl: TEXTURED },
+      }),
+    ],
   });
 
   assert.equal(entry.modelUrl, BASE);
