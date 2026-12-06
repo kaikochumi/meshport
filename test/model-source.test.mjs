@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { deflateRawSync } from "node:zlib";
 import "../chrome-extension/shared.js";
 
-const { meshportGlbFromZip, meshportModelKind } = globalThis;
+const { meshportModelFromZip, meshportModelKind } = globalThis;
 
 function zipEntry(name, data, method = 8) {
   const raw = Buffer.from(data);
@@ -65,37 +65,50 @@ test("meshportModelKind reads GLB, FBX and ZIP headers", () => {
     meshportModelKind(Buffer.from("Kaydara FBX Binary  \u0000\u001a\u0000rest", "binary")),
     "fbx",
   );
+  assert.equal(meshportModelKind(Buffer.from("; FBX 7.4.0 project file")), "fbx");
   assert.equal(meshportModelKind(buildZip([["a.glb", model("x")]])), "zip");
   assert.equal(meshportModelKind(Buffer.from("<html>nope")), "unknown");
   assert.equal(meshportModelKind(new Uint8Array()), "unknown");
 });
 
-test("meshportGlbFromZip picks the model out of an export archive", async () => {
+test("meshportModelFromZip picks the model out of an export archive", async () => {
   const archive = buildZip([
     ["textures/albedo.png", Buffer.alloc(400, 7)],
     ["model.glb", model("archive")],
   ]);
-  const glb = await meshportGlbFromZip(
+  const glb = await meshportModelFromZip(
     archive.buffer.slice(archive.byteOffset, archive.byteOffset + archive.byteLength),
   );
   assert.equal(new TextDecoder().decode(glb), "glTFarchive");
 });
 
-test("meshportGlbFromZip reads a stored entry", async () => {
+test("meshportModelFromZip reads a stored entry", async () => {
   const archive = buildZip([["model.glb", model("stored"), 0]]);
-  const glb = await meshportGlbFromZip(archive);
+  const glb = await meshportModelFromZip(archive);
   assert.equal(new TextDecoder().decode(glb), "glTFstored");
 });
 
-test("meshportGlbFromZip returns null when the archive has no GLB", async () => {
+test("meshportModelFromZip returns null when the archive has no GLB", async () => {
   const archive = buildZip([["textures/albedo.png", Buffer.alloc(120, 1)]]);
-  assert.equal(await meshportGlbFromZip(archive), null);
+  assert.equal(await meshportModelFromZip(archive), null);
 });
 
-test("meshportGlbFromZip refuses an encrypted entry", async () => {
+test("meshportModelFromZip supports an FBX source and prefers a GLB when both exist", async () => {
+  const fbx = Buffer.from("; FBX 7.4.0 project file");
+  const nativeArchive = buildZip([["model.fbx", fbx]]);
+  assert.equal(await meshportModelFromZip(nativeArchive), null);
+  assert.deepEqual(Buffer.from(await meshportModelFromZip(nativeArchive, true)), fbx);
+  const mixed = buildZip([
+    ["model.fbx", fbx],
+    ["model.glb", model("preview")],
+  ]);
+  assert.equal(new TextDecoder().decode(await meshportModelFromZip(mixed, true)), "glTFpreview");
+});
+
+test("meshportModelFromZip refuses an encrypted entry", async () => {
   const archive = buildZip([["model.glb", model("secret")]]);
   const end = archive.length - 22;
   assert.equal(archive.readUInt32LE(end), 0x06054b50);
   archive.writeUInt16LE(1, archive.readUInt32LE(end + 16) + 8);
-  await assert.rejects(meshportGlbFromZip(archive), /encrypted/);
+  await assert.rejects(meshportModelFromZip(archive), /encrypted/);
 });

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Meshport",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Browse and export your Tripo and Meshy 3D models.",
   "homepage_url": "https://github.com/kaikochumi/meshport",
   "icons": {

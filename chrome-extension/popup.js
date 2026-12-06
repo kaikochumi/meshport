@@ -1,10 +1,6 @@
 const linksList = document.getElementById("links");
 const modelCount = document.getElementById("model-count");
 const baseNameInput = document.getElementById("base-name");
-const formatInputs = [...document.querySelectorAll('input[name="format"]')];
-const formatDescription = document.getElementById("format-description");
-const pngCheckbox = document.getElementById("png");
-const pngRow = document.getElementById("png-row");
 const scanButton = document.getElementById("scan");
 const inspectButton = document.getElementById("inspect");
 const convertButton = document.getElementById("convert");
@@ -28,14 +24,17 @@ const pathPreview = document.getElementById("path-preview");
 const saveNote = document.getElementById("save-note");
 const settingsFeedback = document.getElementById("settings-feedback");
 const settingsFeedbackText = document.getElementById("settings-feedback-text");
-const settingsFormatDescription = document.getElementById("settings-format-description");
 const maintenanceFeedback = document.getElementById("maintenance-feedback");
 const openDownloadsButton = document.getElementById("open-downloads");
 const clearPreviewsButton = document.getElementById("clear-previews");
 const resetSettingsButton = document.getElementById("reset-settings");
 const previewCount = document.getElementById("preview-count");
-const defaultFormatInputs = [...document.querySelectorAll('input[name="default-format"]')];
 const versionEl = document.getElementById("version");
+const installedVersion = chrome.runtime.getManifest().version;
+const updateButton = document.getElementById("check-updates");
+const updateStatus = document.getElementById("update-status");
+const updateRelease = document.getElementById("update-release");
+const modelTools = document.getElementById("advanced-options");
 const searchInput = document.getElementById("search");
 const searchClear = document.getElementById("search-clear");
 const libraryTools = document.getElementById("library-tools");
@@ -61,56 +60,23 @@ const viewHistory = document.getElementById("view-history");
 const historyList = document.getElementById("history-list");
 const historyEmpty = document.getElementById("history-empty");
 const historyClear = document.getElementById("history-clear");
-const presetSelect = document.getElementById("preset-select");
-const presetName = document.getElementById("preset-name");
-const presetSave = document.getElementById("preset-save");
-const presetDelete = document.getElementById("preset-delete");
-const diagnosticsBox = document.getElementById("diagnostics-box");
-const diagnosticsList = document.getElementById("diagnostics-list");
 const previewOpen = document.getElementById("preview-open");
 const previewPanel = document.getElementById("preview-panel");
 const previewImage = document.getElementById("preview-image");
+const previewStatus = document.getElementById("preview-status");
 const previewReset = document.getElementById("preview-reset");
-
-const FORMAT_LABELS = {
-  stl: "Download STL",
-  obj: "Download OBJ + textures",
-  gltf: "Download glTF + textures",
-  glb: "Download GLB",
-  fbx: "Download FBX",
-  textures: "Download textures",
-};
-
-const FORMAT_PROGRESS = {
-  stl: "Converting to STL...",
-  obj: "Building OBJ + textures...",
-  gltf: "Building glTF + textures...",
-  glb: "Cleaning GLB...",
-  fbx: "Fetching the Tripo file...",
-  textures: "Extracting textures...",
-};
-
-const FORMAT_SAVE = {
-  stl: "Saving STL...",
-  obj: "Saving OBJ + textures...",
-  gltf: "Saving glTF + textures...",
-  glb: "Saving GLB...",
-  fbx: "Saving FBX...",
-  textures: "Saving textures...",
-};
 
 const MODEL_GLYPH =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 7.5 12 12 4 7.5Z" fill="currentColor"/><path d="M4 9 11 13v8L4 17Z" fill="currentColor" opacity=".55"/><path d="M20 9 13 13v8l7-4Z" fill="currentColor" opacity=".8"/></svg>';
 
-const PREFS_KEY = "meshport/preferences";
 const SETTINGS_KEY = "meshport/settings/v1";
 const THUMB_KEY = "meshport/thumbnails/v1";
 const THUMB_LIMIT = 24;
 const LIBRARY_KEY = "meshport/library/v1";
 const MODEL_LINK_KEY = "meshport/model-links/v3";
 const MODEL_LINK_TTL = 4 * 60 * 1000;
-const CAPTURE_OPEN_TIMEOUT = 45000;
-const CAPTURE_POLL_MS = 700;
+const TRIPO_GLB_OPEN_HINT =
+  "Open the model in Tripo Studio and wait for it to load. Then reopen Meshport and select the same model.";
 
 let jobId = 0;
 let busy = false;
@@ -119,9 +85,7 @@ let scanRunId = 0;
 let queueRunning = false;
 let selectedEntry = null;
 let selectionKey = "";
-let inspectedKey = "";
 let previewUrls = [];
-let lastPreviews = [];
 let sandboxReadyPromise = null;
 let thumbnailCache = loadThumbnailCache();
 let settings = loadSettings();
@@ -138,12 +102,8 @@ let librarySort = "date";
 let batchNames = new Set();
 let queue = null;
 let queueReady = false;
-let lastStats = null;
-let previewEpoch = 0;
+let previewSession = null;
 let previewState = { angle: -0.62, elevation: 0.34, zoom: 1 };
-let previewRenderPending = false;
-let previewRenderScheduled = false;
-let previewNeedsBuffer = false;
 
 // Keeps the last download decisions so a wrong-model report can be traced.
 // Everything also goes to the popup console with a [Meshport] prefix.
@@ -521,7 +481,11 @@ function setStatus(text, tone = "idle") {
 function updateActionState() {
   const hasModel = Boolean(selectedEntry);
   inspectButton.disabled = busy || scanning || queueRunning || !hasModel;
-  convertButton.disabled = busy || scanning || queueRunning || !hasModel;
+  const previewOnly = selectedEntry?.kind === "captured";
+  convertButton.disabled = busy || scanning || queueRunning || !hasModel || previewOnly;
+  convertButton.title = previewOnly
+    ? "Rescan the Tripo library to download the original project file."
+    : "";
   previewOpen.disabled = !hasModel || busy || scanning || queueRunning;
 }
 
@@ -532,9 +496,6 @@ function syncBusyUi() {
   const active = busy || scanning;
   scanButton.disabled = active;
   baseNameInput.disabled = active;
-  formatInputs.forEach((input) => {
-    input.disabled = active || !isFormatAvailable(input.value);
-  });
   progress.hidden = !active;
   updateActionState();
   if (!active) {
@@ -571,33 +532,6 @@ function baseNameFromUrl(value) {
 
 function currentBaseName(entry) {
   return sanitizeBaseName(baseNameInput.value, baseNameFromEntry(entry));
-}
-
-function currentFormat() {
-  return document.querySelector('input[name="format"]:checked')?.value || "stl";
-}
-
-function loadPreferences() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(PREFS_KEY) || "null");
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function savePreferences() {
-  try {
-    localStorage.setItem(
-      PREFS_KEY,
-      JSON.stringify({
-        format: currentFormat(),
-        png: pngCheckbox.checked,
-      }),
-    );
-  } catch {
-    // Preferences are optional.
-  }
 }
 
 function loadSettings() {
@@ -787,13 +721,13 @@ function isTripoTab(tab) {
 
 async function getTripoTab() {
   const active = await getActiveTab();
+  if (isTripoTab(active)) return active;
   const tabs = await chrome.tabs.query({
     url: ["*://tripo3d.ai/*", "*://*.tripo3d.ai/*", "*://*.tripo3d.com/*"],
   });
   const open = tabs.filter((entry) => entry.id);
   const studio = open.find((entry) => /^https?:\/\/studio\.tripo3d\.ai\//i.test(entry.url || ""));
   if (studio) return studio;
-  if (isTripoTab(active)) return active;
   if (open[0]) return open[0];
   throw new Error("Open studio.tripo3d.ai in a tab so Meshport can read your library.");
 }
@@ -907,96 +841,6 @@ function glbContentVerified(buffer, stems) {
   const ids = glbContentIds(buffer);
   if (!ids.length || !stems.length) return true;
   return ids.some((id) => stems.includes(id));
-}
-
-async function openProjectAndCapture(projectId, stems = []) {
-  if (!projectId) throw new Error("Meshport could not identify this model in Tripo.");
-  const link = `https://studio.tripo3d.ai/workspace/generate/${encodeURIComponent(projectId)}`;
-  const startedAt = Date.now();
-  setStatus("Opening the model in Tripo to read its GLB...", "busy");
-
-  let tab;
-  try {
-    tab = await chrome.tabs.create({ url: link, active: false });
-  } catch {
-    throw new Error("Could not open the model in Tripo. Check that the Tripo tab is still open.");
-  }
-
-  const deadline = startedAt + CAPTURE_OPEN_TIMEOUT;
-  let shownSecond = 0;
-  const probed = new Set();
-  try {
-    while (Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, CAPTURE_POLL_MS));
-      const response = await chrome.runtime
-        .sendMessage({
-          type: "get-tripo-requests",
-          tabId: tab.id,
-        })
-        .catch(() => null);
-      const fresh = (value) => value?.url && (value.capturedAt || 0) >= startedAt - 1000;
-      const own = (response?.entries || []).filter(fresh);
-      const others = stems.length ? (response?.recent || []).filter(fresh) : [];
-      const byStem = [...own, ...others]
-        .filter((capture) => stems.length && tripoModelMatchesStem(capture.url, stems))
-        .sort((a, b) => (b.capturedAt || 0) - (a.capturedAt || 0))[0];
-      if (byStem?.url) {
-        logDownload("helper-stem-match", { url: byStem.url, stems });
-        return { url: byStem.url };
-      }
-
-      if (!stems.length) {
-        // Without an operator id, only trust files explicitly bound to this
-        // project by the browser request observer or its document URL.
-        const firstOwn = own
-          .filter(
-            (capture) =>
-              capture.projectId === projectId ||
-              tripoProjectIdFromUrl(capture.doc || "") === projectId,
-          )
-          .sort((a, b) => (a.capturedAt || 0) - (b.capturedAt || 0))[0];
-        if (firstOwn?.url) {
-          logDownload("helper-first-glb", { url: firstOwn.url });
-          return { url: firstOwn.url };
-        }
-      } else {
-        // A preload of another asset can arrive before the model. Verify the
-        // files by content instead of trusting the load order.
-        for (const capture of [...own].sort((a, b) => (a.capturedAt || 0) - (b.capturedAt || 0))) {
-          if (probed.has(capture.url) || probed.size >= 6) continue;
-          probed.add(capture.url);
-          setStatus("Checking the model Tripo loaded...", "busy");
-          try {
-            const glb = await fetchGlbFromUrl(capture.url);
-            const content = glb ? glbContentIds(glb) : [];
-            // This fallback inspects otherwise unbound viewer captures. An
-            // unlabelled GLB could be another asset preloaded by the page.
-            if (glb && content.some((id) => stems.includes(id))) {
-              logDownload("helper-content-match", { url: capture.url, content, stems });
-              return { url: capture.url, glb };
-            }
-            logDownload("helper-content-rejected", { url: capture.url, content, stems });
-          } catch {
-            // Broken link; keep polling.
-          }
-        }
-      }
-
-      const elapsed = Math.round((Date.now() - startedAt) / 1000);
-      if (elapsed >= shownSecond + 5) {
-        shownSecond = elapsed;
-        setStatus(`Opening the model in Tripo to read its GLB... ${elapsed}s`, "busy");
-      }
-    }
-  } finally {
-    if (tab?.id) chrome.tabs.remove(tab.id).catch(() => {});
-  }
-
-  throw new Error(
-    stems.length
-      ? "Tripo loaded previews but not this model's GLB. Open the model and press Download again."
-      : "Tripo opened this model without its GLB. Open the model and try again.",
-  );
 }
 
 async function getLibraryFromTab(onProgress = () => {}) {
@@ -1198,19 +1042,10 @@ function selectEntry(entry, focus = false) {
 
   baseNameInput.value = baseNameFromEntry(entry);
   if (changed) {
-    inspectedKey = "";
-    lastStats = null;
-    lastPreviews = [];
     clearTextures();
-    previewEpoch += 1;
-    previewPanel.hidden = true;
-    previewOpen.textContent = "Open preview";
-    previewImage.removeAttribute("src");
+    closePreview();
     previewState = { angle: -0.62, elevation: 0.34, zoom: 1 };
-    previewRenderScheduled = false;
-    previewNeedsBuffer = false;
   }
-  renderDiagnostics();
   updateActionState();
 }
 
@@ -1242,18 +1077,9 @@ function clearActiveModel() {
   selectedEntry = null;
   selectionKey = "";
   baseNameInput.value = "";
-  inspectedKey = "";
-  lastStats = null;
-  lastPreviews = [];
   clearTextures();
-  previewEpoch += 1;
-  previewPanel.hidden = true;
-  previewOpen.textContent = "Open preview";
-  previewImage.removeAttribute("src");
+  closePreview();
   previewState = { angle: -0.62, elevation: 0.34, zoom: 1 };
-  previewRenderScheduled = false;
-  previewNeedsBuffer = false;
-  renderDiagnostics();
 }
 
 function fillLinks(entries) {
@@ -1363,7 +1189,7 @@ function renderModels() {
     button.style.setProperty("--i", String(Math.min(index, 8)));
     button.title = needsLink
       ? entryTitle(entry)
-      : entryTitle(entry) + ". Double-click to download in the current format.";
+      : entryTitle(entry) + ". Double-click to download the original file.";
 
     const thumb = document.createElement("span");
     thumb.className = "model-thumb";
@@ -1376,13 +1202,20 @@ function renderModels() {
     name.textContent = entryTitle(entry);
     const meta = document.createElement("span");
     meta.className = "model-meta";
-    meta.textContent = needsLink ? meshyNeedsLinkMeta(entry) : entryMeta(entry);
+    meta.textContent =
+      entry.kind === "captured"
+        ? "Preview only · Rescan Tripo to download"
+        : needsLink
+          ? meshyNeedsLinkMeta(entry)
+          : entryMeta(entry);
     text.append(name, meta);
 
     const pick = document.createElement("label");
     pick.className = "pick";
     pick.title = needsLink
-      ? "Open this model once in Meshy, then rescan, to enable batch export"
+      ? entry.kind === "captured"
+        ? "Rescan the Tripo library to download the original project file."
+        : "Open this model once in Meshy, then rescan, to enable batch export"
       : `Select ${entryTitle(entry)} for the export queue`;
     const box = document.createElement("input");
     box.type = "checkbox";
@@ -1555,7 +1388,7 @@ function downloadBlob(blob, filename) {
   });
 }
 
-async function askSandbox({ type, key, buffer, format, options, baseName }, timeout = 120000) {
+async function askSandbox({ type, key, buffer, options, baseName }, timeout = 120000) {
   await sandboxReady();
   return new Promise((resolve, reject) => {
     const id = ++jobId;
@@ -1572,7 +1405,8 @@ async function askSandbox({ type, key, buffer, format, options, baseName }, time
     }, timeout);
     window.addEventListener("message", onMessage);
 
-    const payload = { type, id, key, format, options, baseName };
+    const sourceKind = buffer ? meshportModelKind(new Uint8Array(buffer)) : "";
+    const payload = { type, id, key, options, baseName, sourceKind };
     const transfer = [];
     if (buffer) {
       payload.buffer = buffer;
@@ -1591,8 +1425,13 @@ async function fetchArrayBuffer(url, owner = "Tripo") {
   let response;
   try {
     response = await fetch(url, { credentials: "omit", signal: controller.signal });
-    if (response.status === 403) throw new Error(`The ${owner} download link expired.`);
-    if (!response.ok) throw new Error(`Download failed: ${response.status} ${response.statusText}`);
+    if (!response.ok) {
+      const message =
+        response.status === 403
+          ? `The ${owner} file request was rejected (HTTP 403).`
+          : `Download failed: HTTP ${response.status} ${response.statusText}`.trim();
+      throw Object.assign(new Error(message), { status: response.status });
+    }
     const declared = Number(response.headers.get("content-length"));
     if (declared > MESHPORT_MAX_FILE_BYTES)
       throw new Error("Model exceeds the 512 MB safety limit.");
@@ -1626,6 +1465,7 @@ async function fetchArrayBuffer(url, owner = "Tripo") {
     }
     return output.buffer;
   } catch (error) {
+    if (error.status) throw error;
     // eslint-disable-next-line preserve-caught-error -- Preserve the existing user-facing error.
     if (error.name === "AbortError") throw new Error("Download timed out after 2 minutes.");
     // eslint-disable-next-line preserve-caught-error -- Preserve the existing user-facing error.
@@ -1653,23 +1493,16 @@ function rememberModelLink(entry, url, at = Date.now()) {
   saveModelLinks(links);
 }
 
-async function glbFromBytes(bytes) {
-  const kind = meshportModelKind(bytes);
-  if (kind === "glb") return bytes.buffer;
-  if (kind === "zip") {
-    const glb = await meshportGlbFromZip(bytes.buffer);
-    if (glb) return glb.buffer;
+async function readModelForTools(url, allowFbx) {
+  let bytes = new Uint8Array(await fetchArrayBuffer(url));
+  if (meshportModelKind(bytes) === "zip") {
+    bytes = await meshportModelFromZip(bytes.buffer, allowFbx);
   }
-  return null;
+  const kind = meshportModelKind(bytes);
+  return kind === "glb" || (allowFbx && kind === "fbx") ? { bytes: bytes.buffer, kind } : null;
 }
 
-async function fetchGlbFromUrl(url) {
-  return glbFromBytes(new Uint8Array(await fetchArrayBuffer(url)));
-}
-
-// Tripo names FBX and OBJ sources directly; a GLB can only come from a .glb
-// or .zip link, so skip the rest instead of downloading the whole file first.
-const NON_GLB_URL = /\.(?:fbx|obj|gltf|usdz|dae|stl|ply)(?:$|[?#])/i;
+const NON_PREVIEW_URL = /\.(?:obj|gltf|usdz|dae|stl|ply)(?:$|[?#])/i;
 
 // The library answer usually carries each finished model's signed link. Keep
 // the entry updated when a link is refreshed, so the queue and the list point
@@ -1728,10 +1561,8 @@ async function fetchMeshyGlb(entry, allowRefresh = true) {
   return bytes.buffer;
 }
 
-// Resolves one model's GLB bytes. The single download and the export queue
-// both go through here, so a batch never quietly reimplements the rules about
-// which Tripo file is trusted.
-async function fetchEntryBuffer(entry, options = {}) {
+// Model tools use the project file independently of native downloads.
+async function fetchEntryBuffer(entry) {
   if (!entry) throw new Error("No model selected.");
   if (entry.kind === "meshy") {
     logDownload("download-start", {
@@ -1750,6 +1581,7 @@ async function fetchEntryBuffer(entry, options = {}) {
   });
   const candidates = [];
   let lastError = null;
+  let detailUrl = "";
   const add = (url) => {
     if (!url || candidates.includes(url)) return;
     const stems = acceptedStems(entry);
@@ -1761,7 +1593,7 @@ async function fetchEntryBuffer(entry, options = {}) {
     // The project detail link is the one Tripo names for this project. Prefer
     // it over viewer captures, which can belong to another library card.
     try {
-      const detailUrl = await resolveLibraryEntry(entry);
+      detailUrl = await resolveLibraryEntry(entry);
       logDownload("detail", {
         url: detailUrl,
         stem: entry.stem,
@@ -1775,47 +1607,59 @@ async function fetchEntryBuffer(entry, options = {}) {
       lastError = error;
     }
     add(entry.url);
-    // A capture only counts when its file id is one the project detail
-    // reports, so previews of other assets loaded by the page never win.
+    // A capture must match a file ID associated with the selected project.
     add(capturedLinkFor(entry.projectId, acceptedStems(entry)));
   } else {
     add(entry.url);
   }
   logDownload("candidates", { candidates, stems: acceptedStems(entry) });
 
-  for (const url of [...candidates]) {
-    if (NON_GLB_URL.test(url)) continue;
-    setStatus("Downloading Tripo GLB...", "busy");
+  let refreshedLink = false;
+  for (let index = 0; index < candidates.length; index += 1) {
+    const url = candidates[index];
+    if (NON_PREVIEW_URL.test(url)) continue;
     try {
-      const glb = await fetchGlbFromUrl(url);
-      if (glb && glbContentVerified(glb, acceptedStems(entry))) {
-        logDownload("chosen", { url, content: glbContentIds(glb) });
+      const model = await readModelForTools(url, Boolean(entry.projectId && url === detailUrl));
+      const content = model?.kind === "glb" ? glbContentIds(model.bytes) : [];
+      if (
+        model &&
+        (model.kind === "fbx" || glbContentVerified(model.bytes, acceptedStems(entry)))
+      ) {
+        logDownload("chosen", { url, content, format: model.kind });
         entry.url = url;
         entry.stem = entry.stem || tripoFileStem(url);
         entry.resolvedAt = Date.now();
         rememberModelLink(entry, url, entry.resolvedAt);
-        return glb;
+        return model.bytes;
       }
       logDownload("rejected-content", {
         url,
-        content: glb ? glbContentIds(glb) : [],
+        content,
         stems: acceptedStems(entry),
       });
     } catch (error) {
       lastError = error;
-      if (!entry.projectId || !isExpiredLinkError(error)) continue;
-      try {
-        setStatus("Refreshing the Tripo link...", "busy");
-        const refreshed = await resolveLibraryEntry(entry, true);
-        const glb = await fetchGlbFromUrl(refreshed);
-        if (glb && glbContentVerified(glb, acceptedStems(entry))) {
-          logDownload("chosen", { url: refreshed, content: glbContentIds(glb) });
-          entry.resolvedAt = Date.now();
-          rememberModelLink(entry, refreshed, entry.resolvedAt);
-          return glb;
+      const canRefresh =
+        entry.projectId && !refreshedLink && [403, 404, 410].includes(error.status);
+      if (canRefresh) {
+        refreshedLink = true;
+        try {
+          const freshUrl = await resolveLibraryEntry(entry, true);
+          detailUrl = freshUrl;
+          if (!candidates.includes(freshUrl)) {
+            // Try Tripo's new project link before any other cached file.
+            candidates.splice(index + 1, 0, freshUrl);
+            continue;
+          }
+        } catch (refreshError) {
+          logDownload("detail-refresh-failed", { error: refreshError.message });
         }
-      } catch {
-        // Fall through to the next candidate.
+      }
+      if ([401, 403].includes(error.status)) {
+        throw new Error(
+          "Tripo refused the model file. Check that you are signed in and use Export in Tripo Studio to see the formats available for this project.",
+          { cause: error },
+        );
       }
     }
   }
@@ -1828,48 +1672,36 @@ async function fetchEntryBuffer(entry, options = {}) {
     );
   }
 
-  // A batch should not walk the user's Tripo tab through models one by one.
-  if (options.allowTabNavigation === false) {
-    throw new Error("Open this model in Tripo once, then rescan before queuing it.");
-  }
-
-  setStatus("Tripo stores this model in another format. Opening it to read the GLB...", "busy");
-  const captured = await openProjectAndCapture(entry.projectId, acceptedStems(entry));
-  const glb = captured.glb || (await fetchGlbFromUrl(captured.url));
-  if (!glb) throw new Error("Tripo loaded this model without a GLB.");
-  logDownload("chosen-helper", { url: captured.url, content: glbContentIds(glb) });
-  entry.url = captured.url;
-  entry.stem = entry.stem || tripoFileStem(captured.url);
-  entry.resolvedAt = Date.now();
-  rememberModelLink(entry, captured.url, entry.resolvedAt);
-  return glb;
+  throw new Error(`No model file is available for Inspect or 3D preview. ${TRIPO_GLB_OPEN_HINT}`, {
+    cause: lastError,
+  });
 }
 
-function fetchSelectedBuffer() {
-  return fetchEntryBuffer(selectedEntry);
-}
+async function saveOriginalModel(entry, baseName) {
+  let bytes;
+  let ext;
+  if (entry.kind === "meshy") {
+    bytes = new Uint8Array(await fetchMeshyGlb(entry));
+    ext = "glb";
+  } else {
+    const url = await resolveLibraryEntry(entry, true);
+    bytes = new Uint8Array(await fetchArrayBuffer(url));
+    ext = meshportModelKind(bytes);
+    if (!["fbx", "glb", "zip"].includes(ext)) {
+      throw new Error("Tripo did not provide a readable model file. Try Export in Tripo Studio.");
+    }
+  }
 
-// Some models only exist on Tripo as an FBX (quad topology, for example). The
-// FBX card downloads that native file straight from the project detail link,
-// exactly as Tripo stores it, instead of converting a GLB.
-async function fetchNativeModel(entry) {
-  if (!entry?.projectId) {
-    throw new Error("Open the model in Tripo so Meshport can find its native file.");
-  }
-  const url = await resolveLibraryEntry(entry, true);
-  const bytes = new Uint8Array(await fetchArrayBuffer(url));
-  const kind = meshportModelKind(bytes);
-  const urlExt = /\.(fbx|zip|glb)(?:$|[?#])/i.exec(url)?.[1].toLowerCase() || "";
-  const ext = kind === "fbx" || kind === "zip" || kind === "glb" ? kind : urlExt;
-  if (!ext) {
-    throw new Error("Tripo has no FBX or GLB stored for this model.");
-  }
-  return {
-    bytes,
-    ext,
-    note:
-      ext === "fbx" ? "" : `Tripo keeps this model as ${ext.toUpperCase()}, saved that instead.`,
-  };
+  const mimeType =
+    ext === "zip"
+      ? "application/zip"
+      : ext === "glb"
+        ? "model/gltf-binary"
+        : "application/octet-stream";
+  const fileName = `${baseName}.${ext}`;
+  await downloadBlob(new Blob([bytes], { type: mimeType }), fileName);
+  recordCompletedExport(entry, ext, fileName, bytes.byteLength);
+  return { fileName, ext };
 }
 
 async function runSandboxJob(request, fallbackUrl, entry = null) {
@@ -1884,26 +1716,6 @@ async function runSandboxJob(request, fallbackUrl, entry = null) {
   }
 }
 
-function convertEntry(entry, key, format, buffer, baseName, convertPng = pngCheckbox.checked) {
-  const png = (format === "obj" || format === "gltf") && convertPng;
-  return runSandboxJob(
-    {
-      type: "convert",
-      key,
-      buffer,
-      format,
-      options: { png, baseName },
-      baseName,
-    },
-    entry?.url || "",
-    entry,
-  );
-}
-
-function convertSelected(key, format, buffer, baseName) {
-  return convertEntry(selectedEntry, key, format, buffer, baseName);
-}
-
 function formatBytes(size) {
   if (!size) return "0 B";
   if (size < 1024) return `${size} B`;
@@ -1912,46 +1724,9 @@ function formatBytes(size) {
 }
 
 function describeStats(stats) {
-  if (!stats) return "";
-  const parts = [];
-  if (stats.triangles) parts.push(`${stats.triangles.toLocaleString()} triangles`);
-  if (stats.textures?.length) parts.push(`${stats.textures.length} texture(s)`);
-  return parts.join(" · ");
-}
-
-function renderDiagnostics() {
-  diagnosticsList.replaceChildren();
-  diagnosticsBox.hidden = !selectedEntry;
-  if (!selectedEntry) return;
-  const { warnings, errors } = MeshportExportTools.diagnostics(
-    currentFormat(),
-    selectedEntry.kind === "meshy" ? "meshy" : "tripo",
-    lastStats,
-  );
-  const items = [
-    ...errors.map((text) => ({ text, level: "error" })),
-    ...warnings.map((text) => ({ text, level: "warning" })),
-  ];
-  if (!lastStats && currentFormat() !== "fbx") {
-    items.push({ text: "Inspect the model to check its geometry and textures.", level: "info" });
-  }
-  if (!items.length) items.push({ text: "No compatibility problems detected.", level: "ok" });
-  for (const item of items) {
-    const li = document.createElement("li");
-    li.dataset.level = item.level;
-    li.textContent = item.text;
-    diagnosticsList.append(li);
-  }
-}
-
-/** Validate decoded geometry before any conversion or file download. */
-function assertCompatible(format, entry, stats) {
-  const { errors } = MeshportExportTools.diagnostics(
-    format,
-    entry.kind === "meshy" ? "meshy" : "tripo",
-    stats,
-  );
-  if (errors.length) throw new Error(errors.join(" "));
+  const triangles = stats?.triangles || 0;
+  const textures = stats?.textures?.length || 0;
+  return `${triangles.toLocaleString()} ${triangles === 1 ? "triangle" : "triangles"} · ${textures.toLocaleString()} embedded ${textures === 1 ? "texture" : "textures"}`;
 }
 
 async function inspectModel(entry, key, buffer) {
@@ -1967,54 +1742,56 @@ async function inspectModel(entry, key, buffer) {
   );
 }
 
-async function renderInteractivePreview(first = false) {
-  if (!selectedEntry || previewPanel.hidden) return;
-  if (previewRenderPending) {
-    previewRenderScheduled = true;
-    previewNeedsBuffer ||= first;
+function closePreview() {
+  previewSession = null;
+  previewPanel.hidden = true;
+  previewOpen.textContent = "Open preview";
+  previewImage.removeAttribute("src");
+}
+
+async function renderInteractivePreview(session, first = false) {
+  if (session !== previewSession) return;
+  if (session.pending) {
+    session.scheduled = true;
     return;
   }
-  previewRenderPending = true;
-  const epoch = previewEpoch;
-  const key = selectionKey;
-  const entry = selectedEntry;
+
+  session.pending = true;
+  const { entry, key } = session;
   try {
     const buffer = first ? await fetchEntryBuffer(entry) : null;
-    if (epoch !== previewEpoch || previewPanel.hidden) return;
+    if (session !== previewSession) return;
     const response = await runSandboxJob(
-      {
-        type: "preview",
-        key,
-        buffer,
-        options: { ...previewState },
-      },
+      { type: "preview", key, buffer, options: { ...previewState } },
       entry.url || "",
       entry,
     );
-    if (epoch === previewEpoch && selectionKey === key && !previewPanel.hidden) {
-      previewImage.src = response.thumbnail;
-    }
+    if (session !== previewSession) return;
+    previewImage.src = response.thumbnail;
+    await previewImage.decode();
+    if (session !== previewSession) return;
+    previewImage.hidden = false;
+    previewReset.hidden = false;
+    previewStatus.hidden = true;
   } catch (error) {
-    if (epoch === previewEpoch && !previewPanel.hidden)
-      setStatus(`Preview: ${error.message}`, "error");
+    if (session !== previewSession) return;
+    previewStatus.textContent = error.message;
+    previewStatus.hidden = false;
+    if (!previewImage.naturalWidth) {
+      previewImage.hidden = true;
+      previewReset.hidden = true;
+    }
   } finally {
-    previewRenderPending = false;
-    if (previewRenderScheduled && !previewPanel.hidden) {
-      const reload = previewNeedsBuffer;
-      previewRenderScheduled = false;
-      previewNeedsBuffer = false;
-      void renderInteractivePreview(reload);
+    session.pending = false;
+    if (session === previewSession && session.scheduled) {
+      session.scheduled = false;
+      void renderInteractivePreview(session);
     }
   }
 }
 
 function scheduleInteractivePreview() {
-  if (previewPanel.hidden) return;
-  if (previewRenderPending) {
-    previewRenderScheduled = true;
-    return;
-  }
-  renderInteractivePreview();
+  if (previewSession) void renderInteractivePreview(previewSession);
 }
 
 function clearTextures() {
@@ -2065,17 +1842,6 @@ function renderTextures(stats, previews) {
   }
 }
 
-function updateFormatUi() {
-  const format = currentFormat();
-  convertButton.textContent = FORMAT_LABELS[format] || "Download";
-  formatDescription.textContent =
-    formatInputs.find((input) => input.value === format)?.closest("label").title || "";
-  settingsFormatDescription.textContent = formatDescription.textContent;
-  const pngApplies = format === "obj" || format === "gltf";
-  pngCheckbox.disabled = !pngApplies;
-  pngRow.classList.toggle("disabled", !pngApplies);
-}
-
 // Platform state. Each platform keeps its own last list, so switching the
 // source never carries a Meshy card into Tripo or the other way around.
 const entriesByPlatform = { tripo: [], meshy: [] };
@@ -2113,13 +1879,6 @@ function renderMeshyEmpty(message) {
 
 function renderPlatformView() {
   document.body.dataset.platform = platform;
-  for (const input of [...formatInputs, ...defaultFormatInputs]) {
-    const available = isFormatAvailable(input.value);
-    input.closest("label").hidden = !available;
-    input.disabled = !available || (formatInputs.includes(input) && (busy || scanning));
-  }
-  if (!isFormatAvailable(currentFormat())) setFormat("stl");
-  populatePresets(presetSelect.value);
   for (const [name, button] of Object.entries(platformButtons)) {
     button.setAttribute("aria-pressed", String(name === platform));
   }
@@ -2375,84 +2134,6 @@ async function reloadActiveTab() {
 
 scanButton.addEventListener("click", scan);
 
-function isFormatAvailable(value) {
-  return platform !== "meshy" || value !== "fbx";
-}
-
-function setFormat(value) {
-  const available = isFormatAvailable(value) && formatInputs.some((input) => input.value === value);
-  const input = formatInputs.find((entry) => entry.value === (available ? value : "stl"));
-  input.checked = true;
-  const chip = defaultFormatInputs.find((entry) => entry.value === input.value);
-  if (chip) chip.checked = true;
-  updateFormatUi();
-  renderDiagnostics();
-  savePreferences();
-}
-
-formatInputs.forEach((input) => {
-  input.addEventListener("change", () => {
-    setFormat(input.value);
-    presetSelect.value = "";
-    presetDelete.hidden = true;
-  });
-});
-
-defaultFormatInputs.forEach((input) => {
-  input.addEventListener("change", () => {
-    setFormat(input.value);
-    showSettingsFeedback("Format saved");
-    presetSelect.value = "";
-    presetDelete.hidden = true;
-  });
-});
-
-function populatePresets(selectedId = "") {
-  presetSelect.replaceChildren(new Option("Choose a preset", ""));
-  for (const preset of MeshportExportTools.presets(localStorage)) {
-    if (isFormatAvailable(preset.format)) presetSelect.add(new Option(preset.name, preset.id));
-  }
-  presetSelect.value = [...presetSelect.options].some((option) => option.value === selectedId)
-    ? selectedId
-    : "";
-  presetDelete.hidden = !presetSelect.value.startsWith("user-");
-}
-
-presetSelect.addEventListener("change", () => {
-  const preset = MeshportExportTools.presets(localStorage).find(
-    (item) => item.id === presetSelect.value,
-  );
-  if (preset && isFormatAvailable(preset.format)) {
-    setFormat(preset.format);
-    pngCheckbox.checked = preset.png;
-    savePreferences();
-  }
-  presetDelete.hidden = !preset?.id.startsWith("user-");
-});
-
-presetSave.addEventListener("click", () => {
-  try {
-    const preset = MeshportExportTools.savePreset(
-      localStorage,
-      presetName.value,
-      currentFormat(),
-      pngCheckbox.checked,
-    );
-    presetName.value = "";
-    populatePresets(preset.id);
-    setStatus(`Preset "${preset.name}" saved.`, "ok");
-  } catch (error) {
-    setStatus(error.message, "error");
-  }
-});
-
-presetDelete.addEventListener("click", () => {
-  if (MeshportExportTools.removePreset(localStorage, presetSelect.value)) {
-    populatePresets();
-    setStatus("Custom preset deleted.", "ok");
-  }
-});
-
 historyToggle.addEventListener("click", () => {
   showView(viewHistory.hidden ? "history" : "export");
 });
@@ -2462,20 +2143,19 @@ historyClear.addEventListener("click", () => {
 });
 
 previewOpen.addEventListener("click", () => {
-  if (!selectedEntry) {
-    setStatus("Select a model first.", "error");
+  if (previewSession) {
+    closePreview();
     return;
   }
-  previewPanel.hidden = !previewPanel.hidden;
-  previewOpen.textContent = previewPanel.hidden ? "Open preview" : "Close preview";
-  if (!previewPanel.hidden) {
-    previewEpoch += 1;
-    renderInteractivePreview(true);
-  } else {
-    previewEpoch += 1;
-    previewRenderScheduled = false;
-    previewNeedsBuffer = false;
-  }
+  if (!selectedEntry) return;
+  previewSession = { entry: selectedEntry, key: selectionKey, pending: false, scheduled: false };
+  previewPanel.hidden = false;
+  previewOpen.textContent = "Close preview";
+  previewImage.hidden = true;
+  previewReset.hidden = true;
+  previewStatus.textContent = "Loading 3D preview…";
+  previewStatus.hidden = false;
+  void renderInteractivePreview(previewSession, true);
 });
 
 previewReset.addEventListener("click", () => {
@@ -2549,6 +2229,50 @@ openDownloadsButton.addEventListener("click", () => {
   }
 });
 
+updateButton.addEventListener("click", async () => {
+  updateButton.disabled = true;
+  updateRelease.hidden = true;
+  updateRelease.textContent = "View GitHub release";
+  updateStatus.textContent = "Checking GitHub…";
+  let errorMessage = "Could not check GitHub. Try again later.";
+  try {
+    const response = await fetch(
+      "https://api.github.com/repos/kaikochumi/meshport/releases/latest",
+      {
+        credentials: "omit",
+        signal: AbortSignal.timeout(10000),
+      },
+    );
+    if (
+      response.status === 429 ||
+      (response.status === 403 && response.headers.get("x-ratelimit-remaining") === "0")
+    ) {
+      errorMessage = "GitHub update limit reached. Try again later.";
+    }
+    if (!response.ok) throw new Error(`GitHub returned HTTP ${response.status}`);
+
+    const release = await response.json();
+    const version = /^v?(\d+(?:\.\d+){0,3})$/.exec(release?.tag_name)?.[1];
+    if (!version) throw new Error("Unrecognized GitHub release tag");
+
+    const current = installedVersion.split(".").map(Number);
+    const latest = version.split(".").map(Number);
+    const difference =
+      [0, 1, 2, 3]
+        .map((index) => (latest[index] ?? 0) - (current[index] ?? 0))
+        .find((value) => value !== 0) ?? 0;
+    updateStatus.textContent =
+      difference > 0 ? `Version ${version} is available.` : "Meshport is up to date.";
+    updateRelease.hidden = difference <= 0;
+  } catch {
+    updateStatus.textContent = errorMessage;
+    updateRelease.textContent = "Open GitHub Releases";
+    updateRelease.hidden = false;
+  } finally {
+    updateButton.disabled = false;
+  }
+});
+
 clearPreviewsButton.addEventListener("click", () => {
   clearPreviewCache();
   maintenanceFeedback.textContent = "Cache cleared. Previews will rebuild as needed.";
@@ -2558,19 +2282,9 @@ clearPreviewsButton.addEventListener("click", () => {
 resetSettingsButton.addEventListener("click", () => {
   settings = { askSave: false, subfolder: "Meshport" };
   saveSettings();
-  pngCheckbox.checked = true;
-  presetSelect.value = "";
-  presetDelete.hidden = true;
-  setFormat("stl");
   syncSettingsUi();
   maintenanceFeedback.textContent = "Default preferences restored.";
   maintenanceFeedback.hidden = false;
-});
-
-pngCheckbox.addEventListener("change", () => {
-  savePreferences();
-  presetSelect.value = "";
-  presetDelete.hidden = true;
 });
 
 textureBox.addEventListener("toggle", () => {
@@ -2592,7 +2306,7 @@ linksList.addEventListener("change", (event) => {
   toggleSelectedKey(box.dataset.key, box.checked);
 });
 
-// Power users: a double-click downloads the card with the current format.
+// Power users: a double-click downloads the card's original file.
 linksList.addEventListener("dblclick", (event) => {
   const button = event.target.closest(".model");
   if (button && !convertButton.disabled) convertButton.click();
@@ -2668,7 +2382,7 @@ function selectedEntries() {
 
 // A Meshy model without a downloadable link cannot join the queue.
 function needsDownloadLink(entry) {
-  return !entry.url && Boolean(entry.projectId) && entry.kind === "meshy";
+  return entry.kind === "captured" || (!entry.url && entry.kind === "meshy");
 }
 
 // The name is picked once per queue item, so retrying a failed download keeps
@@ -2685,43 +2399,12 @@ function queuedBaseName(item) {
 
 async function runQueueItem(item, { setDetail }) {
   const entry = item.entry;
-  const format = item.format;
   if (!entry) throw new Error("This entry lost its model. Rescan and queue it again.");
 
-  if (format === "fbx") {
-    assertCompatible(format, entry, null);
-    if (entry.kind === "meshy") {
-      throw new Error("FBX is Tripo-only. Meshport reads only the GLB from Meshy.");
-    }
-    setDetail("Reading the project file...");
-    const native = await fetchNativeModel(entry);
-    const mimeType =
-      native.ext === "zip"
-        ? "application/zip"
-        : native.ext === "glb"
-          ? "model/gltf-binary"
-          : "application/octet-stream";
-    const fileName = `${queuedBaseName(item)}.${native.ext}`;
-    setDetail(FORMAT_SAVE.fbx || "Saving FBX...");
-    await downloadBlob(new Blob([native.bytes], { type: mimeType }), fileName);
-    item.savedAs = fileName;
-    recordCompletedExport(entry, format, fileName, native.bytes.byteLength);
-    return;
-  }
-
-  setDetail(FORMAT_PROGRESS[format] || "Downloading the GLB...");
-  // A batch never walks the user's Tripo tab through models one by one.
-  const buffer = await fetchEntryBuffer(entry, { allowTabNavigation: false });
-  const baseName = queuedBaseName(item);
-  const inspected = await inspectModel(entry, entryKey(entry), buffer);
-  assertCompatible(format, entry, inspected.stats);
-  setDetail(FORMAT_PROGRESS[format] || "Converting...");
-  const response = await convertEntry(entry, entryKey(entry), format, null, baseName, item.png);
-  const { result } = response;
-  item.savedAs = result.fileName;
-  setDetail(FORMAT_SAVE[format] || "Saving file...");
-  await downloadBlob(new Blob([result.bytes], { type: result.mimeType }), result.fileName);
-  recordCompletedExport(entry, format, result.fileName, result.bytes.byteLength);
+  setDetail("Downloading original file...");
+  const { fileName, ext } = await saveOriginalModel(entry, queuedBaseName(item));
+  item.savedAs = fileName;
+  item.format = ext;
 }
 
 function queueItemNode(item) {
@@ -2748,7 +2431,8 @@ function queueItemNode(item) {
   status.textContent = QUEUE_STATUS_LABELS[item.status] || item.status;
   const format = document.createElement("span");
   format.className = "queue-format";
-  format.textContent = String(item.format || "stl").toUpperCase();
+  format.textContent =
+    item.status === "completed" ? String(item.format || "").toUpperCase() : "Original";
   line.append(status, format);
   if (item.detail) {
     const detail = document.createElement("span");
@@ -2864,11 +2548,6 @@ async function loadQueueState() {
 
 function exportSelection() {
   if (!queue || !queueReady) return;
-  const format = currentFormat();
-  if (format === "fbx" && platform !== "tripo") {
-    setStatus("FBX is Tripo-only. Choose a GLB-based format for this platform.", "error");
-    return;
-  }
   const selected = selectedEntries();
   if (!selected.length) {
     setStatus("Select at least one model first.", "idle");
@@ -2890,8 +2569,7 @@ function exportSelection() {
       key: entryKey(entry),
       name: entryTitle(entry),
       platform: entry.kind === "meshy" ? "meshy" : "tripo",
-      format,
-      png: pngCheckbox.checked,
+      format: "original",
     })),
   );
   if (!added) {
@@ -2904,7 +2582,7 @@ function exportSelection() {
     ? " Skipped unavailable models. Follow the platform guide and rescan."
     : "";
   setStatus(
-    `Queued ${added} model${added === 1 ? "" : "s"} as ${String(format).toUpperCase()}.${skippedHint}`,
+    `Queued ${added} model${added === 1 ? "" : "s"}.${skippedHint}`,
     skipped ? "idle" : "ok",
   );
   showView("queue");
@@ -2933,84 +2611,37 @@ queueToggle.addEventListener("click", () => {
 
 inspectButton.addEventListener("click", async () => {
   const entry = selectedEntry;
-  if (!entry) {
-    setStatus("No model selected.", "error");
-    return;
-  }
-
+  if (!entry || inspectButton.disabled) return;
   const key = selectionKey;
+  setBusy(true, "Reading model...");
   try {
-    setBusy(true, inspectedKey === key ? "Reading textures..." : "Downloading the GLB...");
-    const buffer = await fetchSelectedBuffer();
-    setBusy(true, "Decoding meshopt...");
+    const buffer = await fetchEntryBuffer(entry);
+    if (selectionKey !== key) return;
+    setBusy(true, "Checking geometry and textures...");
     const response = await inspectModel(entry, key, buffer);
-    inspectedKey = key;
-    lastStats = response.stats;
-    renderDiagnostics();
-    lastPreviews = response.previews || [];
-    renderTextures(response.stats, lastPreviews);
-    const summary = describeStats(response.stats);
-    setStatus(summary ? `${summary}.` : "No embedded textures found in this model.", "ok");
+    if (selectionKey !== key) return;
+    renderTextures(response.stats, response.previews || []);
+    if (!textureBox.hidden) {
+      modelTools.open = true;
+      textureBox.open = true;
+    }
+    setStatus(describeStats(response.stats), "ok");
   } catch (error) {
-    setStatus(`Error: ${error.message}`, "error");
+    if (selectionKey === key) setStatus(`Error: ${error.message}`, "error");
   } finally {
+    if (selectionKey !== key) setStatus("Ready.");
     setBusy(false);
   }
 });
 
 convertButton.addEventListener("click", async () => {
   const entry = selectedEntry;
-  if (!entry) {
-    setStatus("No model selected.", "error");
-    return;
-  }
-
-  const key = selectionKey;
+  if (!entry || convertButton.disabled) return;
+  const baseName = currentBaseName(entry);
+  setBusy(true, "Downloading original file...");
   try {
-    const format = currentFormat();
-    if (format === "fbx" && platform !== "tripo") {
-      setStatus("FBX is Tripo-only. Choose a GLB-based format for this platform.", "error");
-      return;
-    }
-    if (format === "fbx") {
-      assertCompatible(format, entry, null);
-      setBusy(true, "Reading the project file...");
-      const native = await fetchNativeModel(entry);
-      const mimeType =
-        native.ext === "zip"
-          ? "application/zip"
-          : native.ext === "glb"
-            ? "model/gltf-binary"
-            : "application/octet-stream";
-      const fileName = `${currentBaseName(entry)}.${native.ext}`;
-      setBusy(true, FORMAT_SAVE.fbx);
-      await downloadBlob(new Blob([native.bytes], { type: mimeType }), fileName);
-      logDownload("chosen-native", { ext: native.ext });
-      recordCompletedExport(entry, format, fileName, native.bytes.byteLength);
-      setStatus(`${fileName} saved${native.note ? ` · ${native.note}` : ""}.`, "ok");
-      return;
-    }
-
-    setBusy(true, inspectedKey === key ? "Building output..." : "Downloading the GLB...");
-    const buffer = await fetchSelectedBuffer();
-    setBusy(true, "Checking model compatibility...");
-    const inspected = await inspectModel(entry, key, buffer);
-    lastStats = inspected.stats;
-    lastPreviews = inspected.previews || [];
-    renderDiagnostics();
-    assertCompatible(format, entry, inspected.stats);
-    setBusy(true, FORMAT_PROGRESS[format] || "Converting...");
-    const response = await convertSelected(key, format, null, currentBaseName(entry));
-    inspectedKey = key;
-
-    const { result } = response;
-    setBusy(true, FORMAT_SAVE[format] || "Saving file...");
-    await downloadBlob(new Blob([result.bytes], { type: result.mimeType }), result.fileName);
-    recordCompletedExport(entry, format, result.fileName, result.bytes.byteLength);
-
-    if (textureBox.hidden) renderTextures(response.stats, lastPreviews);
-    const summary = describeStats(response.stats);
-    setStatus(`${result.fileName} saved${summary ? ` · ${summary}` : ""}.`, "ok");
+    const { fileName } = await saveOriginalModel(entry, baseName);
+    setStatus(`${fileName} saved.`, "ok");
   } catch (error) {
     logDownload("error", { message: error.message });
     setStatus(`Error: ${error.message}`, "error");
@@ -3019,12 +2650,8 @@ convertButton.addEventListener("click", async () => {
   }
 });
 
-const preferences = loadPreferences();
-populatePresets();
-if (typeof preferences.png === "boolean") pngCheckbox.checked = preferences.png;
-setFormat(preferences.format || "stl");
 syncSettingsUi();
-versionEl.textContent = chrome.runtime.getManifest().version;
+versionEl.textContent = installedVersion;
 
 // The queue restores before the first render so an interrupted batch reads
 // honestly: items that were mid-flight come back as failed, not completed.

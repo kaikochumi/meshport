@@ -183,6 +183,20 @@ test("buildObj writes UVs, normals and the mtllib reference", () => {
   assert.equal(obj.split("\n").filter((line) => line.startsWith("v ")).length, 3);
 });
 
+test("mesh geometry applies explicit glTF node rotation and translation", () => {
+  const { json, bin } = readGlb(buildFixture().glb);
+  json.nodes[0].matrix = [1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 4, 5, 6, 1];
+  const vertices = buildObj(json, bin, { baseName: "transformed" })
+    .split("\n")
+    .filter((line) => line.startsWith("v "))
+    .map((line) => line.slice(2).split(" ").map(Number));
+  assert.deepEqual(vertices, [
+    [4, 5, 6],
+    [5, 5, 6],
+    [4, 5, 5],
+  ]);
+});
+
 test("buildObj bakes KHR_texture_transform into the UVs", () => {
   const { json, bin } = readGlb(
     buildFixture({

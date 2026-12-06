@@ -50,7 +50,7 @@ export default [
         tripoModelMatchesStem: "readonly",
         tripoProjectIdFromUrl: "readonly",
         meshportModelKind: "readonly",
-        meshportGlbFromZip: "readonly",
+        meshportModelFromZip: "readonly",
         MESHPORT_MAX_FILE_BYTES: "readonly",
         MeshportExportTools: "readonly",
         MeshportLibraryFilter: "readonly",

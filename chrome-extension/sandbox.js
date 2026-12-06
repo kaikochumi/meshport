@@ -1,4 +1,5 @@
 let loaderPromise;
+let fbxLoaderPromise;
 let cachedGlb = null;
 let cachedKey = "";
 
@@ -13,17 +14,32 @@ async function getTripoLoader() {
   return loaderPromise;
 }
 
-async function decodeTripo(buffer, key) {
+async function decodeTripo(buffer, key, { cache = true, sourceKind } = {}) {
   if (!buffer) {
     if (!cachedGlb || (key && cachedKey && key !== cachedKey)) {
       throw new Error("Decode the file first.");
     }
     return cachedGlb;
   }
-  const { decodeTripoGlb } = await getTripoLoader();
-  const glb = await decodeTripoGlb(buffer);
-  cachedGlb = glb;
-  cachedKey = key || "";
+  let glb;
+  if (sourceKind === "fbx") {
+    try {
+      fbxLoaderPromise ||= import("./vendor/fbx_loader.js");
+      const { fbxForModelTools } = await fbxLoaderPromise;
+      glb = await fbxForModelTools(buffer);
+    } catch (error) {
+      throw new Error("Meshport could not read this FBX for inspection or preview.", {
+        cause: error,
+      });
+    }
+  } else {
+    const { decodeTripoGlb } = await getTripoLoader();
+    glb = await decodeTripoGlb(buffer);
+  }
+  if (cache) {
+    cachedGlb = glb;
+    cachedKey = key || "";
+  }
   return glb;
 }
 
@@ -351,7 +367,10 @@ function multiply(a, b) {
 }
 
 function matrixFromNode(node) {
-  if (node.matrix) return node.matrix;
+  if (node.matrix) {
+    // glTF stores matrices column-major. The geometry helpers use rows.
+    return node.matrix.map((_, index) => node.matrix[(index % 4) * 4 + Math.floor(index / 4)]);
+  }
   const t = node.translation || [0, 0, 0];
   const s = node.scale || [1, 1, 1];
   const q = node.rotation || [0, 0, 0, 1];
@@ -990,6 +1009,35 @@ function sampleThumbnailColor(sampler, uv) {
   ];
 }
 
+function drawPreviewTriangle(pixels, depths, size, a, b, c, area, color) {
+  const left = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0])));
+  const right = Math.min(size - 1, Math.ceil(Math.max(a[0], b[0], c[0])));
+  const top = Math.max(0, Math.floor(Math.min(a[1], b[1], c[1])));
+  const bottom = Math.min(size - 1, Math.ceil(Math.max(a[1], b[1], c[1])));
+
+  for (let y = top; y <= bottom; y++) {
+    for (let x = left; x <= right; x++) {
+      const dx = x + 0.5 - a[0];
+      const dy = y + 0.5 - a[1];
+      const weightB = (dx * (c[1] - a[1]) - dy * (c[0] - a[0])) / area;
+      const weightC = ((b[0] - a[0]) * dy - (b[1] - a[1]) * dx) / area;
+      const weightA = 1 - weightB - weightC;
+      if (weightA < 0 || weightB < 0 || weightC < 0) continue;
+
+      const depth = weightA * a[2] + weightB * b[2] + weightC * c[2];
+      const index = y * size + x;
+      if (depth <= depths[index]) continue;
+      depths[index] = depth;
+
+      const rgba = index * 4;
+      pixels[rgba] = color[0];
+      pixels[rgba + 1] = color[1];
+      pixels[rgba + 2] = color[2];
+      pixels[rgba + 3] = 255;
+    }
+  }
+}
+
 async function renderThumbnail(gltf, bin, size = 128, options = {}) {
   if (typeof document === "undefined") throw new Error("Thumbnails need a browser canvas.");
   const canvas = document.createElement("canvas");
@@ -1043,6 +1091,7 @@ async function renderThumbnail(gltf, bin, size = 128, options = {}) {
     return [
       size / 2 + (viewPoint[0] - centerX) * scale,
       size / 2 - (viewPoint[1] - centerY) * scale,
+      viewPoint[2],
     ];
   };
 
@@ -1061,7 +1110,13 @@ async function renderThumbnail(gltf, bin, size = 128, options = {}) {
   const lx = light[0] / lightLength;
   const ly = light[1] / lightLength;
   const lz = light[2] / lightLength;
-  const stride = Math.max(1, Math.ceil(triangles / 40000));
+  // Only small library thumbnails sample triangles. The full preview needs
+  // consecutive faces so the model does not look perforated.
+  const stride = size <= 128 ? Math.max(1, Math.ceil(triangles / 40000)) : 1;
+  const image = context.createImageData(size, size);
+  const depths = new Float64Array(size * size).fill(-Infinity);
+  let nextYield = performance.now() + 8;
+  let processed = 0;
 
   for (const part of parts) {
     const { primitive, world, positions, indices } = part;
@@ -1075,6 +1130,10 @@ async function renderThumbnail(gltf, bin, size = 128, options = {}) {
     const flipped = matrixDeterminant(world) < 0;
 
     for (let index = 0; index + 2 < count; index += 3 * stride) {
+      if ((++processed & 31) === 0 && performance.now() >= nextYield) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        nextYield = performance.now() + 8;
+      }
       const ia = indices ? indices.get(index)[0] : index;
       const ib = indices ? indices.get(index + 1)[0] : index + 1;
       const ic = indices ? indices.get(index + 2)[0] : index + 2;
@@ -1085,7 +1144,7 @@ async function renderThumbnail(gltf, bin, size = 128, options = {}) {
       const b = project(worldB);
       const c = project(worldC);
       const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-      if (!doubleSided && (flipped ? area <= 0 : area >= 0)) continue;
+      if (area === 0 || (!doubleSided && (flipped ? area < 0 : area > 0))) continue;
 
       const normal = faceNormal(worldA, worldB, worldC);
       const diffuse = Math.abs(normal[0] * lx + normal[1] * ly + normal[2] * lz);
@@ -1102,18 +1161,11 @@ async function renderThumbnail(gltf, bin, size = 128, options = {}) {
         ]);
       }
 
-      context.fillStyle = `rgb(${Math.min(255, Math.round(color[0] * 255 * shade))},${Math.min(
-        255,
-        Math.round(color[1] * 255 * shade),
-      )},${Math.min(255, Math.round(color[2] * 255 * shade))})`;
-      context.beginPath();
-      context.moveTo(a[0], a[1]);
-      context.lineTo(b[0], b[1]);
-      context.lineTo(c[0], c[1]);
-      context.closePath();
-      context.fill();
+      const shaded = color.map((component) => component * 255 * shade);
+      drawPreviewTriangle(image.data, depths, size, a, b, c, area, shaded);
     }
   }
+  context.putImageData(image, 0, 0);
 
   return canvas.toDataURL("image/png");
 }
@@ -1134,22 +1186,23 @@ async function handleSandboxMessage(event) {
   if (!["convert", "inspect", "thumbnail", "preview"].includes(data.type)) return;
 
   try {
+    const decodeOptions = { sourceKind: data.sourceKind, cache: data.type !== "thumbnail" };
     if (data.type === "thumbnail") {
-      const glb = await decodeTripo(data.buffer, data.key);
+      const glb = await decodeTripo(data.buffer, data.key, decodeOptions);
       const { json, bin } = readGlb(glb);
       const thumbnail = await renderThumbnail(json, bin, 128);
       event.source.postMessage({ id: data.id, ok: true, thumbnail }, event.origin);
       return;
     }
     if (data.type === "preview") {
-      const glb = await decodeTripo(data.buffer, data.key);
+      const glb = await decodeTripo(data.buffer, data.key, decodeOptions);
       const { json, bin } = readGlb(glb);
       const thumbnail = await renderThumbnail(json, bin, 320, data.options || {});
       event.source.postMessage({ id: data.id, ok: true, thumbnail }, event.origin);
       return;
     }
     if (data.type === "inspect") {
-      const glb = await decodeTripo(data.buffer, data.key);
+      const glb = await decodeTripo(data.buffer, data.key, decodeOptions);
       const { json, bin } = readGlb(glb);
       const baseName = sanitize(data.baseName, "model");
       const textures = extractTextures(json, bin, baseName);
@@ -1169,7 +1222,7 @@ async function handleSandboxMessage(event) {
       return;
     }
 
-    const glb = await decodeTripo(data.buffer, data.key);
+    const glb = await decodeTripo(data.buffer, data.key, decodeOptions);
     const result = await makeOutputs(glb, data.format, data.options || {});
     const bytes = exactBytes(result.bytes);
     event.source.postMessage(

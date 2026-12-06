@@ -4,11 +4,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const outfile = path.join(root, "chrome-extension/vendor/tripo_loader.js");
+const outdir = path.join(root, "chrome-extension/vendor");
+const bundles = { tripo_loader: "vendor-entry.js", fbx_loader: "fbx-entry.js" };
 
 await build({
-  entryPoints: [path.join(root, "tools/vendor-entry.js")],
-  outfile,
+  entryPoints: Object.fromEntries(
+    Object.entries(bundles).map(([name, file]) => [name, path.join(root, "tools", file)]),
+  ),
+  outdir,
   bundle: true,
   format: "esm",
   platform: "neutral",
@@ -21,5 +24,8 @@ await build({
   },
 });
 
-const { size } = await stat(outfile);
-console.log(`Wrote ${path.relative(root, outfile)} (${(size / 1024).toFixed(0)} KB)`);
+for (const name of Object.keys(bundles)) {
+  const file = path.join(outdir, `${name}.js`);
+  const { size } = await stat(file);
+  console.log(`Wrote ${path.relative(root, file)} (${(size / 1024).toFixed(0)} KB)`);
+}

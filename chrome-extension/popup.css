@@ -1786,7 +1786,8 @@ button:focus-visible {
   background: var(--panel);
 }
 
-.preview-panel[hidden] {
+.preview-panel[hidden],
+.preview-panel [hidden] {
   display: none;
 }
 
@@ -2482,4 +2483,41 @@ body[data-platform="meshy"] .settings-formats .chip:last-child {
 .maintenance-feedback {
   color: var(--lime);
   font-size: 11px;
+}
+
+.model-file-hint {
+  margin: 8px 0 0;
+  padding: 8px 9px;
+  border: 1px solid #6c5533;
+  border-inline-start: 3px solid #edbc66;
+  border-radius: 7px;
+  background: #292219;
+  color: #f3d9a7;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.update-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 10px;
+  padding: 2px 1px;
+  color: var(--dim);
+  font-size: 10.5px;
+}
+
+.update-row #update-status:not(:empty) {
+  margin-inline-end: auto;
+}
+
+.update-row a {
+  color: var(--lime);
+  font-weight: 650;
+}
+
+.update-row .link-button {
+  min-height: 24px;
+  font-size: inherit;
 }

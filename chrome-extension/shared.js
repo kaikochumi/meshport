@@ -103,6 +103,8 @@ function meshportModelKind(bytes) {
     }
     if (matches) return "fbx";
   }
+  const header = new TextDecoder().decode(bytes.subarray(0, 128));
+  if (/^\s*(?:;\s*FBX[ \d.]|FBXHeaderExtension\s*:)/i.test(header)) return "fbx";
   return "unknown";
 }
 
@@ -161,7 +163,7 @@ async function zipEntryBytes(bytes, view, entry) {
   return output;
 }
 
-async function meshportGlbFromZip(buffer) {
+async function meshportModelFromZip(buffer, allowFbx = false) {
   const bytes = new Uint8Array(buffer);
   if (bytes.length > MESHPORT_MAX_FILE_BYTES) {
     throw new Error("The ZIP model exceeds Meshport's 512 MB safety limit.");
@@ -203,11 +205,19 @@ async function meshportGlbFromZip(buffer) {
     offset = recordEnd;
   }
 
-  const model = entries
-    .filter((entry) => /\.glb$/i.test(entry.name))
-    .sort((a, b) => b.size - a.size)[0];
-  if (!model) return null;
-  return zipEntryBytes(bytes, view, model);
+  const largest = (extension) =>
+    entries
+      .filter((entry) => entry.name.toLowerCase().endsWith(extension))
+      .sort((a, b) => b.size - a.size)[0];
+  const glb = largest(".glb");
+  if (glb) {
+    const data = await zipEntryBytes(bytes, view, glb);
+    if (meshportModelKind(data) === "glb") return data;
+  }
+  const fbx = allowFbx && largest(".fbx");
+  if (!fbx) return null;
+  const data = await zipEntryBytes(bytes, view, fbx);
+  return meshportModelKind(data) === "fbx" ? data : null;
 }
 
 function tripoProjectIdFromUrl(value) {
@@ -252,4 +262,4 @@ globalThis.tripoProjectIdFromUrl = tripoProjectIdFromUrl;
 globalThis.tripoProjectIdFromDetailUrl = tripoProjectIdFromDetailUrl;
 globalThis.tripoLibraryProject = tripoLibraryProject;
 globalThis.meshportModelKind = meshportModelKind;
-globalThis.meshportGlbFromZip = meshportGlbFromZip;
+globalThis.meshportModelFromZip = meshportModelFromZip;

@@ -49,7 +49,9 @@
 
   /** Store metadata only. Signed download links and raw model bytes are excluded. */
   function recordExport(store, input) {
-    if (!FORMATS.has(input?.format)) throw new Error("Unknown export format.");
+    if (!FORMATS.has(input?.format) && input?.format !== "zip") {
+      throw new Error("Unknown export format.");
+    }
     const item = {
       id: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`,
       at: new Date().toISOString(),

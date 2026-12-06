@@ -5,12 +5,16 @@
 - `@gltf-transform/core` and `@gltf-transform/extensions` by Don McCurdy, MIT License.
 - `meshoptimizer` by Arseny Kapoulkine, MIT License.
 
+`chrome-extension/vendor/fbx_loader.js` bundles three.js and its embedded fflate library. Both are MIT licensed.
+
 `gltfpack`, used by `tools/make-fixture.mjs`, and `esbuild`, used by `tools/build-vendor.mjs`, are MIT licensed build tools. They are not part of the extension.
 
 MIT License
 
 Copyright (c) 2024 Don McCurdy
 Copyright (c) 2016-2026 Arseny Kapoulkine
+Copyright (c) 2010-2026 three.js authors
+Copyright (c) 2026 Arjun Barrett
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

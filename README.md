@@ -5,7 +5,7 @@
 <h1 align="center">Meshport</h1>
 
 <p align="center">
-  Export your Tripo Studio and Meshy models for Blender, game engines and 3D printing.
+  Preview and download your Tripo Studio and Meshy models.
 </p>
 
 <p align="center">
@@ -26,7 +26,7 @@
   <a href="#installation">Installation</a> · <a href="#how-to-use">How to use</a> · <a href="#export-formats">Formats</a> · <a href="#troubleshooting">Help</a>
 </p>
 
-Meshport lets you browse your models from either platform and save them in a format your 3D software can read. It uses your existing browser session and converts model files on your computer. You can inspect a model before exporting it or queue several models for download.
+Meshport uses your existing browser session to browse and download your models from either platform. Inspect geometry and embedded textures or preview a model in 3D before downloading its original file.
 
 <p align="center">
   <img src="docs/popup.png" alt="Meshport's Tripo Studio and Meshy library views" width="740">
@@ -36,10 +36,10 @@ Meshport lets you browse your models from either platform and save them in a for
 
 - Switch between Tripo Studio and Meshy without losing the last library scan for each platform.
 - Search and sort your models, select several at once, and retry individual failed exports.
-- Rotate and zoom a 3D preview. Inspect triangle counts, embedded textures and compatibility warnings.
-- Save your own export presets, or use the included presets for printing, Blender and web projects.
+- Rotate and zoom GLB and FBX previews. Inspect triangle counts and embedded textures.
+- Download original model files individually or through the queue.
 - Look up recent downloads by model name, format, size and date.
-- Decode supported meshopt-compressed and quantized GLB files locally.
+- Check for new releases from the main popup.
 
 ## See it in action
 
@@ -49,7 +49,7 @@ Meshport lets you browse your models from either platform and save them in a for
     <th>Batch export</th>
   </tr>
   <tr>
-    <td><img src="docs/library-demo.gif" alt="Browsing the Tripo and Meshy demo libraries and selecting export options" width="370"></td>
+    <td><img src="docs/library-demo.gif" alt="Browsing models in the Tripo and Meshy demo libraries" width="370"></td>
     <td><img src="docs/batch-demo.gif" alt="Selecting several models and reviewing completed downloads" width="370"></td>
   </tr>
 </table>
@@ -68,7 +68,7 @@ Meshport is distributed as an unpacked browser extension.
 
 You can also install directly from a local checkout of this repository by selecting its `chrome-extension` folder.
 
-To update, replace the contents of that folder with the new release, click **Reload** on Meshport's extension card and refresh the workspace tab. Keep the extension in the same folder to avoid losing its local settings.
+Choose **Check for updates** in the main popup to check GitHub. To install a newer version, replace the contents of that folder with the new release, click **Reload** on Meshport's extension card and refresh the workspace tab. Keep the extension in the same folder to avoid losing its local settings.
 
 ## How to use
 
@@ -77,27 +77,20 @@ To update, replace the contents of that folder with the new release, click **Rel
 | [Tripo Studio](https://studio.tripo3d.ai) | Sign in and open My Assets. Select Tripo in the popup and rescan.      |
 | [Meshy](https://www.meshy.ai/workspace)   | Sign in and open your workspace. Select Meshy in the popup and rescan. |
 
-1. Click a model in the library. Use **Inspect** or open the preview to check its geometry and textures.
-2. Choose an output format. You can edit the filename before downloading.
-3. Click the download button. To export several models, tick their checkboxes and click **Export N**.
-4. Keep the popup open until the download or queue finishes. You can check individual results in the queue and retry failed items.
+1. Select a model. Click **Inspect** to see its triangle count and embedded textures or open **Model tools → 3D preview** to rotate and zoom.
+2. Edit the filename if needed, then click **Download**. For several models, tick their checkboxes and click **Export N**.
+3. Keep the popup open until the download or queue finishes. Check the queue for individual results and use **Retry** on failed items.
 
-In **Advanced export options**, choose a preset or save your current format and image settings as a new one. The settings view lets you choose a subfolder inside Downloads or ask the browser where to save each file.
+Settings lets you choose a subfolder inside Downloads or ask the browser where to save each file.
 
 ## Export formats
 
-| Format   | Tripo | Meshy | What you get                                                                                                                          |
-| -------- | :---: | :---: | ------------------------------------------------------------------------------------------------------------------------------------- |
-| STL      |   ✓   |   ✓   | Binary triangle mesh for slicers. No colors or textures.                                                                              |
-| OBJ      |   ✓   |   ✓   | ZIP containing an OBJ mesh, its MTL material file and available texture maps. Extract it before importing into your editor.           |
-| glTF     |   ✓   |   ✓   | ZIP containing a .gltf file, .bin geometry and separate texture images. Useful when you need to edit individual files.                |
-| GLB      |   ✓   |   ✓   | One decoded binary file containing the geometry, materials and embedded textures. Convenient for real-time 3D workflows.              |
-| FBX      |   ✓   |   —   | The original file provided by Tripo. If Tripo stores a GLB or ZIP instead, Meshport saves that file with the corresponding extension. |
-| Textures |   ✓   |   ✓   | ZIP of embedded image maps, such as base color and normals, for use in your material editor.                                          |
+| Platform     | Original file                                                          |
+| ------------ | ---------------------------------------------------------------------- |
+| Tripo Studio | FBX, GLB or ZIP, according to the file Tripo provides for that project |
+| Meshy        | GLB                                                                    |
 
-FBX is available only in Tripo. Meshport does not convert GLB files to FBX. Switching to Meshy with FBX selected switches the output to STL. Tripo-only presets are available again when you return to Tripo.
-
-For OBJ and glTF, the PNG setting attempts to convert other supported image types to PNG. Existing PNG and JPEG files stay as they are. If an image cannot be converted by the browser, its original format may remain. Keep the extracted files together so the importer can find the textures.
+Inspect and 3D preview support GLB, FBX, and model ZIPs containing one of those formats. The texture list covers embedded images in supported material slots. Meshport prepares previews locally and saves the original bytes when you click **Download**.
 
 ## Troubleshooting
 
@@ -112,10 +105,7 @@ Most download errors come from the workspace session, an unavailable model file 
 | Meshy has no GLB ready                             | Wait until generation finishes and the model opens in Meshy. Rescan and try again.                                                                                                                              |
 | Download timed out                                 | The file request has a two-minute limit. Check your connection, retry one model at a time, or use a smaller model.                                                                                              |
 | The model exceeds the 512 MB limit                 | The limit applies to downloaded files and individual ZIP model entries. Try a smaller model or use the platform's own download option.                                                                          |
-| Invalid GLB or missing triangle geometry           | Open the model in the platform and verify it loads. Retry with a fresh scan. If it still fails, use an available native export or report the source format and error.                                           |
-| Texture ZIP is empty or unavailable                | Inspect the model. Texture export requires embedded image data. STL also omits textures by design.                                                                                                              |
-| An OBJ or glTF import is missing textures          | Extract the entire ZIP and keep the material and image files next to the model. Try the PNG setting for supported image types.                                                                                  |
-| FBX is missing or the download is a GLB            | FBX is exclusive to Tripo, and its native file may be a GLB or ZIP. Check the file extension before importing.                                                                                                  |
+| Invalid GLB or FBX, or missing triangle geometry   | Open the model in the platform and verify it loads. Retry with a fresh scan. If it still fails, use an available native export or report the source format and error.                                           |
 | A model thumbnail is wrong or out of date          | Rescan, then use **Clear previews** in Settings if needed. If the exported model is wrong too, stop exporting that item and report it.                                                                          |
 | The popup closed or a batch was interrupted        | Reopen Meshport and check the queue. Retry failed or interrupted items. Queue state is kept for the browser session.                                                                                            |
 | The browser interrupted or could not save the file | Check the browser's Downloads page, available disk space and download settings. Make sure the save dialog is completed if enabled. The extension waits up to ten minutes for the browser to confirm a download. |
@@ -127,7 +117,7 @@ Tripo and Meshy may change their websites or file responses. If an issue persist
 [Open an issue](https://github.com/kaikochumi/meshport/issues) with the following information:
 
 - Meshport version and browser version.
-- Platform, selected output format and the error shown in the popup.
+- Platform, original file type when known, and the error shown in the popup.
 - Steps to reproduce the issue, including whether it happens on one model or several.
 - A screenshot or relevant console messages, if available.
 
@@ -135,7 +125,7 @@ For download problems, right-click inside the popup, choose **Inspect**, and loo
 
 ## Privacy
 
-Meshport uses your signed-in browser session to read the supported libraries and retrieve model files. Conversion takes place in a sandboxed page inside the extension. Preferences, thumbnails, recent library information and export history are stored locally in the browser. Some model links and queue information are cached to support retries and subsequent scans.
+Meshport uses your signed-in browser session to read the supported libraries and retrieve model files. Inspection and preview run in a sandboxed page inside the extension. The update button reads public release information from GitHub. Preferences, thumbnails, recent library information and export history are stored locally in the browser. Some model links and queue information are cached to support retries and subsequent scans.
 
 Download only models you own or have permission to export, and follow the terms of each platform.
 

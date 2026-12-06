@@ -3,6 +3,7 @@
 // were never opened, and a queued batch of Tripo models with search,
 // selection, sorting and persisted queue state.
 import puppeteer from "puppeteer-core";
+import { buildZip } from "../chrome-extension/sandbox.js";
 import { createServer } from "node:http";
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,8 +12,17 @@ import { fileURLToPath } from "node:url";
 
 const EXT = fileURLToPath(new URL("../chrome-extension/", import.meta.url));
 const FIXTURE_GLB = readFileSync(new URL("../test/fixtures/cube-meshopt.glb", import.meta.url));
-const FIXTURE_FBX = Buffer.from("Kaydara FBX Binary  \0\x1a\0audit fixture", "binary");
-let nativeFbx = false;
+const FIXTURE_FBX = readFileSync(
+  new URL("../test/fixtures/triangle-textured.fbx", import.meta.url),
+);
+const FIXTURE_ZIP = Buffer.from(buildZip([{ path: "model.fbx", data: FIXTURE_FBX }]));
+let nativeFormat = "glb";
+let tripoGlbUnavailable = false;
+const installedVersion = JSON.parse(readFileSync(path.join(EXT, "manifest.json"), "utf8")).version;
+const [installedMajor] = installedVersion.split(".").map(Number);
+const newerVersion = `${installedMajor + 1}.0.0`;
+let releaseTag = `v${installedVersion}`;
+const RELEASE_API = "https://api.github.com/repos/kaikochumi/meshport/releases/latest";
 const EDGE =
   process.env.MESHPORT_EDGE_PATH ||
   [
@@ -83,7 +93,7 @@ function apiBody(url) {
       data: {
         id,
         project_name: MODELS.find((model) => model.id === id)?.name,
-        model_url: `https://tripo-data.rg1.data.tripo3d.com/2026/11/15/tripo-studio/tripo_pbr_model_${id}_meshopt.${nativeFbx ? "fbx" : "glb"}?X-Amz-Signature=test`,
+        model_url: `https://tripo-data.rg1.data.tripo3d.com/2026/11/15/tripo-studio/tripo_pbr_model_${id}_meshopt.${nativeFormat}?X-Amz-Signature=test`,
       },
     };
   }
@@ -312,6 +322,20 @@ const page = await browser.newPage();
 const TRIPO_GLB = /^https:\/\/tripo-data\.rg1\.data\.tripo3d\.com\/.*\.glb(?:[?#]|$)/i;
 await page.setRequestInterception(true);
 page.on("request", (request) => {
+  if (request.url() === RELEASE_API) {
+    request.respond({
+      status: releaseTag === "rate-limit" ? 429 : releaseTag ? 200 : 503,
+      contentType: "application/json",
+      headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify({ tag_name: releaseTag }),
+    });
+    return;
+  }
+
+  if (/^https:\/\/tripo-data\.rg1\.data\.tripo3d\.com\/.*\.zip(?:[?#]|$)/i.test(request.url())) {
+    request.respond({ status: 200, contentType: "application/zip", body: FIXTURE_ZIP });
+    return;
+  }
   if (/^https:\/\/tripo-data\.rg1\.data\.tripo3d\.com\/.*\.fbx(?:[?#]|$)/i.test(request.url())) {
     request.respond({ status: 200, contentType: "application/octet-stream", body: FIXTURE_FBX });
     return;
@@ -321,6 +345,10 @@ page.on("request", (request) => {
     return;
   }
   if (TRIPO_GLB.test(request.url())) {
+    if (tripoGlbUnavailable) {
+      request.respond({ status: 404 });
+      return;
+    }
     request.respond({ status: 200, contentType: "model/gltf-binary", body: FIXTURE_GLB });
     return;
   }
@@ -364,6 +392,25 @@ if (
 )
   problems.push("Unexpected provider selector");
 if (now.platform !== "tripo" && now.platform !== null) problems.push(`platform ${now.platform}`);
+// The update button is visible on the main view and reports the result there.
+const checkRelease = async (tag, message, showLink) => {
+  releaseTag = tag;
+  await page.click("#check-updates");
+  await page.waitForFunction(
+    (expected, visible) =>
+      document.getElementById("update-status").textContent.includes(expected) &&
+      document.getElementById("update-release").hidden === !visible &&
+      !document.getElementById("check-updates").disabled,
+    { timeout: 12000 },
+    message,
+    showLink,
+  );
+};
+await checkRelease(`v${installedVersion}`, "Meshport is up to date", false);
+await checkRelease(`v${newerVersion}`, `Version ${newerVersion} is available`, true);
+await checkRelease(null, "Could not check GitHub", true);
+await checkRelease("rate-limit", "GitHub update limit reached", true);
+await checkRelease(`v${installedVersion}`, "Meshport is up to date", false);
 await shot("01-tripo-list");
 await page.evaluate(() => {
   const main = document.querySelector("main");
@@ -387,30 +434,23 @@ const pickedName = await page.evaluate(() => document.getElementById("base-name"
 if (!pickedName) problems.push("picked model did not set the file name");
 await shot("02-tripo-selected");
 
-// Export presets persist the chosen format and texture conversion settings.
-await page.click("#advanced-options > summary");
-await page.select("#preset-select", "blender");
-const blenderSettings = await page.evaluate(() => ({
-  format: document.querySelector('input[name="format"]:checked')?.value,
-  png: document.getElementById("png").checked,
-}));
-if (blenderSettings.format !== "obj" || !blenderSettings.png) {
-  problems.push(`blender preset ${JSON.stringify(blenderSettings)}`);
-}
-await page.select("#preset-select", "web");
-await page.type("#preset-name", "Browser review");
-await page.click("#preset-save");
-const savedPreset = await page.evaluate(() => ({
-  selected: document.getElementById("preset-select").value,
-  stored: JSON.parse(localStorage.getItem("meshport/export-presets/v1") || "[]"),
+const originalControls = await page.evaluate(() => ({
+  button: document.getElementById("convert").textContent.trim(),
+  obsolete: Boolean(
+    document.querySelector(
+      '#diagnostics-box, #preset-select, [name="format"], [name="default-format"]',
+    ),
+  ),
+  hint: getComputedStyle(document.querySelector(".model-file-hint")).borderInlineStartWidth,
 }));
 if (
-  !savedPreset.selected.startsWith("user-") ||
-  savedPreset.stored.length !== 1 ||
-  savedPreset.stored[0].format !== "glb"
+  originalControls.button !== "Download" ||
+  originalControls.obsolete ||
+  originalControls.hint !== "3px"
 ) {
-  problems.push(`custom preset ${JSON.stringify(savedPreset)}`);
+  problems.push(`native download controls ${JSON.stringify(originalControls)}`);
 }
+await page.click("#advanced-options > summary");
 
 // Preview rendering is done in the sandbox, and the first model must be
 // available for rotation, zoom and reset without a conversion.
@@ -461,13 +501,55 @@ if (!(await page.evaluate(() => document.getElementById("preview-panel").hidden)
 }
 await shot("02b-preview");
 
-// Save a Tripo-only preset and verify the fallback when switching platforms.
-await page.select("#preset-select", "native");
-const fbxPreset = await page.evaluate(() => {
-  document.getElementById("preset-name").value = "Tripo original";
-  document.getElementById("preset-save").click();
-  return document.getElementById("preset-select").value;
+// A previous model's request must not hold the preview of the next model.
+await page.evaluate((first) => {
+  const originalFetch = window.fetch;
+  const gate = new Promise((resolve) => {
+    window.releaseFirstPreview = () => {
+      window.fetch = originalFetch;
+      resolve();
+    };
+  });
+  window.fetch = async (url, options) => {
+    if (typeof url === "string" && url.includes(first) && url.includes("_model_")) {
+      window.firstPreviewWaiting = true;
+      await gate;
+    }
+    return originalFetch(url, options);
+  };
+}, MODELS[0].id);
+await page.evaluate(() => {
+  if (document.getElementById("preview-panel").hidden)
+    document.getElementById("preview-open").click();
 });
+await page.waitForFunction(() => window.firstPreviewWaiting, { timeout: 8000 });
+await page.evaluate((second) => {
+  document.querySelector(`.model[data-key="${second}"]`).click();
+  document.getElementById("preview-open").click();
+}, MODELS[1].id);
+try {
+  await page.waitForFunction(() => !document.getElementById("preview-image").hidden, {
+    timeout: 8000,
+  });
+} finally {
+  await page.evaluate(() => window.releaseFirstPreview());
+}
+await page.evaluate(() => document.querySelector(".model").click());
+
+// A missing GLB reports the error in the preview and starts no helper tab.
+tripoGlbUnavailable = true;
+const pagesBeforeUnavailable = (await browser.pages()).length;
+await page.evaluate(() => document.getElementById("preview-open").click());
+await page.waitForFunction(
+  () =>
+    document.getElementById("preview-status").textContent.includes("reopen Meshport") &&
+    document.getElementById("preview-image").hidden,
+  { timeout: 8000 },
+);
+if ((await browser.pages()).length !== pagesBeforeUnavailable)
+  problems.push("missing GLB opened another tab");
+await page.evaluate(() => document.getElementById("preview-open").click());
+tripoGlbUnavailable = false;
 
 // Switching to Meshy lists the whole library, not just the open model: two
 // cards with real names, triangle counts, and the theme melts to violet.
@@ -519,34 +601,13 @@ const convertOnMeshy = await page.evaluate(
 if (convertOnMeshy !== "rgb(177, 140, 255)")
   problems.push(`convert button on meshy ${convertOnMeshy}`);
 
-const meshyFormats = await page.evaluate(() => ({
-  hidden: [...document.querySelectorAll('input[value="fbx"]')].every(
-    (input) => input.disabled && input.closest("label").hidden && !input.checked,
-  ),
-  format: document.querySelector('input[name="format"]:checked').value,
-  defaultFormat: document.querySelector('input[name="default-format"]:checked').value,
-  presets: [...document.getElementById("preset-select").options].map((option) => option.value),
-  description: document.getElementById("format-description").textContent,
-  button: document.getElementById("convert").textContent,
-}));
-if (
-  !meshyFormats.hidden ||
-  meshyFormats.format !== "stl" ||
-  meshyFormats.defaultFormat !== "stl" ||
-  meshyFormats.presets.includes("native") ||
-  meshyFormats.presets.includes(fbxPreset) ||
-  !meshyFormats.description.includes("3D printing") ||
-  meshyFormats.button !== "Download STL"
-) {
-  problems.push(`Meshy formats: ${JSON.stringify(meshyFormats)}`);
-}
 await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
 const reducedMotion = await page.evaluate(() => {
   const card = document.querySelector(".model");
-  const selected = document.querySelector(".format input:checked + .format-body");
+  const download = document.getElementById("convert");
   return (
     parseFloat(getComputedStyle(card).animationDuration) <= 0.001 &&
-    parseFloat(getComputedStyle(selected, "::after").transitionDuration) <= 0.001
+    parseFloat(getComputedStyle(download).transitionDuration) <= 0.001
   );
 });
 if (!reducedMotion) problems.push("Reduced motion did not disable popup animations");
@@ -583,43 +644,12 @@ if (
   problems.push("file name did not survive the round trip");
 }
 
-const tripoFormats = await page.evaluate(
-  (customId) => ({
-    visible: [...document.querySelectorAll('input[value="fbx"]')].every(
-      (input) => !input.disabled && !input.closest("label").hidden,
-    ),
-    presets: [...document.getElementById("preset-select").options].map((option) => option.value),
-    custom: MeshportExportTools.presets(localStorage).some((preset) => preset.id === customId),
-  }),
-  fbxPreset,
-);
-if (
-  !tripoFormats.visible ||
-  !tripoFormats.presets.includes("native") ||
-  !tripoFormats.presets.includes(fbxPreset) ||
-  !tripoFormats.custom
-) {
-  problems.push(`Tripo formats: ${JSON.stringify(tripoFormats)}`);
-}
-await page.select("#preset-select", fbxPreset);
-await page.evaluate(() => document.getElementById("preset-delete").click());
-await page.select("#preset-select", "print");
-
 // Reload while on Meshy: the popup rescans the whole library on its own, no
 // manual step needed.
 await page.click("#platform-meshy");
 await waitMeshyCard();
-await page.evaluate(() => {
-  localStorage.setItem("meshport/preferences", JSON.stringify({ format: "fbx", png: false }));
-});
 await page.reload({ waitUntil: "load" });
 await waitMeshyCard();
-const restoredFormat = await page.evaluate(() => ({
-  selected: document.querySelector('input[name="format"]:checked').value,
-  stored: JSON.parse(localStorage.getItem("meshport/preferences")).format,
-}));
-if (restoredFormat.selected !== "stl" || restoredFormat.stored !== "stl")
-  problems.push(`Meshy restored unsupported format: ${JSON.stringify(restoredFormat)}`);
 now = await state();
 console.log("reload on meshy:", now);
 if (now.cards !== 3) problems.push("meshy cards after reload");
@@ -687,12 +717,9 @@ checkSelection(await readSelection(), "tick boxes");
 await page.click("#select-clear");
 await page.click("#select-all");
 checkSelection(await readSelection(), "select all");
-await page.evaluate(() => {
-  document.querySelector('input[name="format"][value="stl"]').closest("label").click();
-});
 await page.click("#export-selected");
 const queuedMessage = await page.evaluate(() => document.getElementById("status").textContent);
-if (!queuedMessage.includes("Queued 2 models as STL")) {
+if (!queuedMessage.includes("Queued 2 models.")) {
   problems.push(`meshy queued message: ${queuedMessage}`);
 }
 await page.waitForFunction(
@@ -717,10 +744,10 @@ if (!meshyBatch.names.includes("Rustbound Vent"))
   problems.push(`meshy batch names: ${meshyBatch.names}`);
 if (!meshyBatch.names.includes("Desolate Urban Road"))
   problems.push(`meshy batch names: ${meshyBatch.names}`);
-if (!meshyBatch.details.some((detail) => /Rustbound[_ ]Vent\.stl saved\./.test(detail))) {
+if (!meshyBatch.details.some((detail) => /Rustbound[_ ]Vent\.glb saved\./.test(detail))) {
   problems.push(`meshy batch detail: ${meshyBatch.details}`);
 }
-if (!meshyBatch.details.some((detail) => /Desolate[_ ]Urban[_ ]Road\.stl saved\./.test(detail))) {
+if (!meshyBatch.details.some((detail) => /Desolate[_ ]Urban[_ ]Road\.glb saved\./.test(detail))) {
   problems.push(`meshy batch detail: ${meshyBatch.details}`);
 }
 await shot("03b-meshy-batch");
@@ -864,10 +891,10 @@ if (queueState.names.join("|") !== "Street Van|Avocado")
   problems.push(`queue order ${queueState.names}`);
 if (!queueState.statuses.every((status) => status === "Done"))
   problems.push(`queue statuses ${queueState.statuses}`);
-if (!queueState.details.some((detail) => /Street[_ ]Van\.stl saved\./.test(detail))) {
+if (!queueState.details.some((detail) => /Street[_ ]Van\.glb saved\./.test(detail))) {
   problems.push(`street detail ${queueState.details}`);
 }
-if (!queueState.details.some((detail) => detail.includes("Avocado.stl saved."))) {
+if (!queueState.details.some((detail) => detail.includes("Avocado.glb saved."))) {
   problems.push(`avocado detail ${queueState.details}`);
 }
 if (!queueState.badgeHidden) problems.push("queue badge still shows finished work");
@@ -919,35 +946,11 @@ if (selectionState.button !== "Export 2")
 // finished batch instead of pretending it never happened.
 await page.reload({ waitUntil: "load" });
 await waitCards();
-const afterReload = await page.evaluate(() => ({
-  custom: [...document.getElementById("preset-select").options]
-    .filter((item) => item.value.startsWith("user-"))
-    .map((item) => item.textContent),
-  history: JSON.parse(localStorage.getItem("meshport/export-history/v1") || "[]").length,
-}));
-if (afterReload.custom.join("|") !== "Browser review") {
-  problems.push(`custom preset lost after reload: ${afterReload.custom}`);
-}
-if (afterReload.history !== 4)
-  problems.push(`export history lost after reload: ${afterReload.history}`);
-await page.click("#advanced-options > summary");
-await page.select("#preset-select", savedPreset.selected);
-await page.$eval("#preset-delete", (button) => button.scrollIntoView({ block: "center" }));
-const deleteHit = await page.$eval("#preset-delete", (button) => {
-  const rect = button.getBoundingClientRect();
-  return button.contains(
-    document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2),
-  );
-});
-if (!deleteHit) problems.push("custom preset delete button is obstructed");
-await page.click("#preset-delete");
-if (
-  await page.evaluate(
-    () => JSON.parse(localStorage.getItem("meshport/export-presets/v1") || "[]").length,
-  )
-) {
-  problems.push("custom preset deletion did not persist");
-}
+const restoredHistoryCount = await page.evaluate(
+  () => JSON.parse(localStorage.getItem("meshport/export-history/v1") || "[]").length,
+);
+if (restoredHistoryCount !== 4)
+  problems.push(`export history lost after reload: ${restoredHistoryCount}`);
 await page.click("#view-history-toggle");
 await page.click("#history-clear");
 if (await page.evaluate(() => document.querySelectorAll("#history-list li").length)) {
@@ -1060,49 +1063,67 @@ if (restoredQueue.badgeHidden) problems.push("failed item did not keep the badge
 if (restoredQueue.badge !== "1") problems.push(`restored badge ${restoredQueue.badge}`);
 await shot("09-queue-restored");
 
-// Exercise each export button in the real browser, then check the bytes that
-// reached the isolated downloads directory.
+// Verify that Download saves precisely the file supplied by each platform.
 await page.click("#view-queue-toggle");
-const formats = {
-  stl: ".stl",
-  obj: "-obj.zip",
-  gltf: "-gltf.zip",
-  glb: ".glb",
-  textures: "-textures.zip",
-};
-async function auditDownload(provider, format, suffix, expectedBytes = null) {
-  const name = `audit-${provider}-${format}`;
+async function auditDownload(provider, suffix, expectedBytes) {
+  const name = `audit-${provider}`;
   const before = new Set(readdirSync(downloadDir));
-  await page.evaluate(
-    ({ format, name }) => {
-      document.querySelector(`input[name="format"][value="${format}"]`).click();
-      const input = document.getElementById("base-name");
-      input.value = name;
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      document.getElementById("convert").click();
-    },
-    { format, name },
-  );
+  await page.evaluate((name) => {
+    document.getElementById("base-name").value = name;
+    document.getElementById("convert").click();
+  }, name);
   await page.waitForFunction(() => document.getElementById("progress").hidden, { timeout: 60000 });
   const status = await page.$eval("#status", (el) => el.textContent);
-  const filename = `${name}${suffix}`;
-  // Headless Edge uses the blob UUID as the physical filename with the CDP
-  // download override. The extension reports its requested filename in status.
   const files = readdirSync(downloadDir).filter((file) => !before.has(file));
-  if (files.length !== 1 || !status.includes(`${filename} saved`)) {
-    problems.push(`${provider} ${format}: ${status}; downloads ${JSON.stringify(files)}`);
+  if (files.length !== 1 || !status.includes(`${name}${suffix} saved`)) {
+    problems.push(`${provider}: ${status}; downloads ${JSON.stringify(files)}`);
     return;
   }
   const bytes = readFileSync(path.join(downloadDir, files[0]));
-  const valid = expectedBytes
-    ? bytes.equals(expectedBytes)
-    : suffix.endsWith(".zip")
-      ? bytes.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 3, 4]))
-      : suffix === ".glb"
-        ? bytes.subarray(0, 4).toString() === "glTF"
-        : bytes.length >= 84 && bytes.length === 84 + 50 * bytes.readUInt32LE(80);
-  if (!valid) problems.push(`${provider} ${format}: invalid downloaded bytes`);
-  console.log(`audit ${provider} ${format}: ${bytes.length} bytes, ${valid ? "OK" : "INVALID"}`);
+  if (!bytes.equals(expectedBytes)) problems.push(`${provider}: download changed the source bytes`);
+  console.log(`audit ${provider}: ${bytes.length} source bytes`);
+}
+
+async function verifyModelSwitch(action) {
+  await page.evaluate((first) => {
+    document.querySelector(`.model[data-key="${first}"]`).click();
+    const fetchOriginal = window.fetch;
+    const gate = new Promise((resolve) => {
+      window.releaseModelRequest = () => {
+        window.fetch = fetchOriginal;
+        resolve();
+      };
+    });
+    window.modelRequestPending = false;
+    window.fetch = async (url, options) => {
+      if (typeof url === "string" && url.includes(first) && url.includes("_model_")) {
+        window.modelRequestPending = true;
+        await gate;
+      }
+      return fetchOriginal(url, options);
+    };
+  }, MODELS[0].id);
+  await page.$eval(action, (button) => button.click());
+  await page.waitForFunction(() => window.modelRequestPending, { timeout: 8000 });
+  await page.evaluate((second) => {
+    document.querySelector(`.model[data-key="${second}"]`).click();
+    window.releaseModelRequest();
+  }, MODELS[1].id);
+  await page.waitForFunction(() => document.getElementById("progress").hidden, { timeout: 8000 });
+  const result = await page.evaluate(() => ({
+    status: document.getElementById("status").textContent,
+    name: document.getElementById("base-name").value,
+    texturesHidden: document.getElementById("texture-box").hidden,
+  }));
+  if (result.name !== "Avocado" || !result.texturesHidden) {
+    problems.push(`${action} changed the new selection: ${JSON.stringify(result)}`);
+  }
+  if (action === "#convert" && !result.status.includes("Street Van.glb saved.")) {
+    problems.push(`model switch changed the download name: ${result.status}`);
+  }
+  if (action === "#inspect" && /triangles|texture/.test(result.status)) {
+    problems.push(`old model's inspection appeared on the new selection: ${result.status}`);
+  }
 }
 
 for (const provider of ["tripo", "meshy"]) {
@@ -1142,13 +1163,63 @@ for (const provider of ["tripo", "meshy"]) {
     });
     await page.evaluate(() => document.getElementById("preview-open").click());
   }
-  for (const [format, suffix] of Object.entries(formats))
-    await auditDownload(provider, format, suffix);
+  await auditDownload(provider, ".glb", FIXTURE_GLB);
   if (provider === "tripo") {
-    await auditDownload(provider, "fbx", ".glb", FIXTURE_GLB);
-    nativeFbx = true;
-    await auditDownload("tripo-native", "fbx", ".fbx", FIXTURE_FBX);
-    nativeFbx = false;
+    nativeFormat = "fbx";
+    await auditDownload("tripo-fbx", ".fbx", FIXTURE_FBX);
+    for (const format of ["fbx", "zip"]) {
+      if (format === "zip") {
+        nativeFormat = "zip";
+        await auditDownload("tripo-zip", ".zip", FIXTURE_ZIP);
+      }
+      await page.evaluate(() => document.getElementById("inspect").click());
+      await page.waitForFunction(() => document.getElementById("progress").hidden, {
+        timeout: 10000,
+      });
+      const summary = await page.$eval("#status", (element) => element.textContent);
+      if (!summary.includes("1 triangle ·") || !summary.includes("1 embedded texture")) {
+        problems.push(`${format} model inspection: ${summary}`);
+      }
+      await page.evaluate(() => {
+        document.getElementById("advanced-options").open = true;
+        document.getElementById("preview-open").click();
+      });
+      await page.waitForFunction(
+        () =>
+          !document.getElementById("preview-image").hidden ||
+          !document.getElementById("preview-status").textContent.startsWith("Loading"),
+        { timeout: 10000 },
+      );
+      const preview = await page.evaluate(() => ({
+        width: document.getElementById("preview-image").naturalWidth,
+        status: document.getElementById("preview-status").textContent,
+      }));
+      if (!preview.width) {
+        problems.push(`${format} model preview: ${preview.status}`);
+      } else {
+        const upright = await page.$eval("#preview-image", (image) => {
+          const canvas = document.createElement("canvas");
+          canvas.width = image.naturalWidth;
+          canvas.height = image.naturalHeight;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(image, 0, 0);
+          let top = 0;
+          let bottom = 0;
+          const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          for (let i = 3; i < data.length; i += 4) {
+            if (i < data.length / 2) top += Number(data[i] > 0);
+            else bottom += Number(data[i] > 0);
+          }
+          // The fixture is a triangle whose tip is on +Z in the FBX file.
+          return top > 0 && bottom > top;
+        });
+        if (!upright) problems.push(`${format} preview inverted the Z-up model`);
+      }
+      await page.evaluate(() => document.getElementById("preview-open").click());
+    }
+    nativeFormat = "glb";
+    await verifyModelSwitch("#convert");
+    await verifyModelSwitch("#inspect");
   }
 }
 
@@ -1159,15 +1230,12 @@ await page.evaluate(() => {
   input.value = "Audit/../Models?";
   input.dispatchEvent(new Event("input", { bubbles: true }));
   input.dispatchEvent(new Event("blur"));
-  document.querySelector('input[name="default-format"][value="obj"]').click();
   document.getElementById("ask-save").click();
 });
 const settingsAudit = await page.evaluate(() => ({
   ask: document.getElementById("ask-save").checked,
   hidden: document.getElementById("folder-field").hidden,
   path: document.getElementById("path-preview").textContent,
-  format: document.querySelector('input[name="format"]:checked').value,
-  description: document.getElementById("settings-format-description").textContent,
   feedback: document.getElementById("settings-feedback-text").textContent,
   downloadsVisible: document.getElementById("open-downloads").getBoundingClientRect().width > 0,
 }));
@@ -1175,8 +1243,6 @@ if (
   !settingsAudit.ask ||
   !settingsAudit.hidden ||
   settingsAudit.path !== "Downloads/Audit/Models/model.glb" ||
-  settingsAudit.format !== "obj" ||
-  !settingsAudit.description.includes("OBJ mesh") ||
   settingsAudit.feedback !== "Preference saved" ||
   !settingsAudit.downloadsVisible
 ) {
@@ -1184,19 +1250,14 @@ if (
 }
 await page.evaluate(() => {
   document.getElementById("view-toggle").click();
-  const png = document.getElementById("png");
-  if (png.checked) png.click();
 });
 for (let i = 0; i < 2; i++) {
   await page.reload({ waitUntil: "load" });
   await waitMeshyCard();
   const saved = await page.evaluate(() => ({
-    format: document.querySelector('input[name="format"]:checked').value,
-    png: document.getElementById("png").checked,
     ask: document.getElementById("ask-save").checked,
   }));
-  if (saved.format !== "obj" || saved.png || !saved.ask)
-    problems.push(`settings reload ${i + 1}: ${JSON.stringify(saved)}`);
+  if (!saved.ask) problems.push(`settings reload ${i + 1}: ${JSON.stringify(saved)}`);
 }
 await page.evaluate(() => {
   document.getElementById("view-toggle").click();
@@ -1206,17 +1267,9 @@ await shot("08c-settings-meshy");
 const reset = await page.evaluate(() => ({
   ask: document.getElementById("ask-save").checked,
   folder: document.getElementById("subfolder").value,
-  format: document.querySelector('input[name="format"]:checked').value,
-  png: document.getElementById("png").checked,
   feedback: document.getElementById("maintenance-feedback").textContent,
 }));
-if (
-  reset.ask ||
-  reset.folder !== "Meshport" ||
-  reset.format !== "stl" ||
-  !reset.png ||
-  reset.feedback !== "Default preferences restored."
-)
+if (reset.ask || reset.folder !== "Meshport" || reset.feedback !== "Default preferences restored.")
   problems.push(`reset settings ${JSON.stringify(reset)}`);
 
 const settingsActions = await page.evaluate(() => {
@@ -1253,42 +1306,6 @@ if (
   problems.push(`settings actions ${JSON.stringify(settingsActions)}`);
 
 await page.evaluate(() => document.getElementById("view-toggle").click());
-const presetChecks = await page.evaluate(() => {
-  const select = document.getElementById("preset-select");
-  const choose = (id) => {
-    select.value = id;
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-  };
-  const results = [];
-  for (const preset of MeshportExportTools.BUILTIN_PRESETS) {
-    if (preset.format === "fbx" && document.body.dataset.platform === "meshy") continue;
-    choose(preset.id);
-    results.push({
-      id: preset.id,
-      ok:
-        document.querySelector('input[name="format"]:checked').value === preset.format &&
-        document.getElementById("png").checked === preset.png,
-    });
-  }
-  choose("blender");
-  document.getElementById("preset-name").value = "Audit temporary";
-  document.getElementById("preset-save").click();
-  const custom = select.value;
-  document.getElementById("png").click();
-  const manualChange = select.value === "" && document.getElementById("preset-delete").hidden;
-  choose(custom);
-  document.getElementById("preset-delete").click();
-  const deleted = ![...select.options].some((option) => option.value === custom);
-  return { results, manualChange, deleted };
-});
-if (
-  presetChecks.results.some((result) => !result.ok) ||
-  !presetChecks.manualChange ||
-  !presetChecks.deleted
-) {
-  problems.push(`preset audit ${JSON.stringify(presetChecks)}`);
-}
-
 // Exercise queue actions against actual model entries restored from a session.
 await page.waitForFunction(() => currentModelEntries.some((entry) => entry.url));
 await page.evaluate(async () => {
@@ -1337,6 +1354,90 @@ console.log("audit queue: cancel, resume, retry, clear OK");
 // switch states, plus extraction of the original texture irrespective of it.
 const sandboxFrame = page.frames().find((frame) => frame.url().endsWith("/sandbox.html"));
 const sourceCube = readFileSync(new URL("../test/fixtures/cube.glb", import.meta.url));
+const hasDepth = await sandboxFrame.evaluate(async () => {
+  const { renderThumbnail } = await import(new URL("sandbox.js", location.href));
+  const near = { attributes: { POSITION: 0 }, material: 0 };
+  const far = { attributes: { POSITION: 1 }, material: 1 };
+  const gltf = {
+    scenes: [{ nodes: [0] }],
+    nodes: [{ mesh: 0 }],
+    meshes: [{ primitives: [near, far] }],
+    accessors: [0, 1].map((bufferView) => ({
+      bufferView,
+      componentType: 5126,
+      type: "VEC3",
+      count: 3,
+    })),
+    bufferViews: [0, 36].map((byteOffset) => ({ buffer: 0, byteOffset, byteLength: 36 })),
+    materials: [
+      [1, 0, 0, 1],
+      [0, 0, 1, 1],
+    ].map((baseColorFactor) => ({
+      doubleSided: true,
+      pbrMetallicRoughness: { baseColorFactor },
+    })),
+  };
+  const positions = new Float32Array([
+    -1, -1, 1, 1, -1, 1, 0, 1, 1, -1, -1, -1, 1, -1, -1, 0, 1, -1,
+  ]);
+  async function centerIsRed() {
+    const image = new Image();
+    image.src = await renderThumbnail(gltf, new Uint8Array(positions.buffer), 64, {
+      angle: 0,
+      elevation: 0,
+    });
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d");
+    context.drawImage(image, 0, 0);
+    const [red, , blue] = context.getImageData(32, 32, 1, 1).data;
+    return red > 0 && blue === 0;
+  }
+  const nearThenFar = await centerIsRed();
+  gltf.meshes[0].primitives.reverse();
+  return nearThenFar && (await centerIsRed());
+});
+if (!hasDepth) problems.push("preview depth depends on triangle order");
+
+const drawsDenseMesh = await sandboxFrame.evaluate(async () => {
+  const { renderThumbnail } = await import(new URL("sandbox.js", location.href));
+  // Alternate faces on either side. Sampling every other triangle removes one side.
+  const positions = new Float32Array([
+    -10, -2, 0, -6, -2, 0, -8, 2, 0, 6, -2, 0, 10, -2, 0, 8, 2, 0, -100, -100, 0, 100, 100, 0,
+  ]);
+  const indices = new Uint16Array(40002 * 3);
+  for (let i = 0; i < indices.length; i++) indices[i] = i % 6;
+  const bin = new Uint8Array(positions.byteLength + indices.byteLength);
+  bin.set(new Uint8Array(positions.buffer));
+  bin.set(new Uint8Array(indices.buffer), positions.byteLength);
+  const gltf = {
+    scenes: [{ nodes: [0] }],
+    nodes: [{ mesh: 0 }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }],
+    accessors: [
+      { bufferView: 0, count: 8, type: "VEC3", componentType: 5126 },
+      { bufferView: 1, count: indices.length, type: "SCALAR", componentType: 5123 },
+    ],
+    bufferViews: [
+      { buffer: 0, byteOffset: 0, byteLength: positions.byteLength },
+      { buffer: 0, byteOffset: positions.byteLength, byteLength: indices.byteLength },
+    ],
+  };
+  const image = new Image();
+  image.src = await renderThumbnail(gltf, bin, 320, { angle: 0, elevation: 0 });
+  await image.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  const context = canvas.getContext("2d");
+  context.drawImage(image, 0, 0);
+  return (
+    context.getImageData(150, 160, 1, 1).data[3] > 0 &&
+    context.getImageData(169, 160, 1, 1).data[3] > 0
+  );
+});
+if (!drawsDenseMesh) problems.push("dense interactive preview omitted alternating faces");
+
 const pngAudit = await sandboxFrame.evaluate(
   async (source) => {
     const { readGlb, makeOutputs } = await import(new URL("sandbox.js", location.href).href);

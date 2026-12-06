@@ -2,6 +2,27 @@
 
 All notable changes to Meshport are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.2.0] - 2026-12-06
+
+### Added
+
+- Inspect geometry and embedded textures in FBX files, including FBX files inside ZIP archives.
+- Check for updates from the main popup.
+
+### Changed
+
+- Use one Download button to save the original file supplied by Tripo Studio or Meshy. Removing the format selector and conversion presets makes it clear which file the download will return and keeps the supplied file intact. GLB remains available when the platform supplies it. glTF, OBJ, STL, and texture-only conversions are no longer offered in the popup.
+- Group 3D preview and texture details under Model tools and highlight what to do when a model file is unavailable.
+
+### Fixed
+
+- Keep Z-up FBX previews upright, including FBX files inside ZIP archives.
+- Render every triangle in dense previews to remove gaps caused by skipping faces. Yield during rasterization so the popup can respond while a dense preview is drawing.
+- Keep each download associated with the selected model and filename at the time the download starts.
+- Discard stale Inspect and preview results when switching models. Load the next preview independently of an older request.
+- Retry stale project file links in place and show preview errors without opening helper tabs.
+- Disable the original-file download for Tripo entries that only have a captured preview link, with instructions to rescan the library.
+
 ## [1.1.0] - 2026-12-04
 
 ### Changed

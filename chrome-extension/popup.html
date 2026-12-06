@@ -139,6 +139,18 @@
       </div>
 
       <div id="view-export" class="view">
+        <div class="update-row">
+          <span id="update-status" role="status"></span>
+          <a
+            id="update-release"
+            href="https://github.com/kaikochumi/meshport/releases/latest"
+            target="_blank"
+            rel="noreferrer"
+            hidden
+            >View GitHub release</a
+          >
+          <button id="check-updates" class="link-button" type="button">Check for updates</button>
+        </div>
         <section class="source-guide" aria-labelledby="guide-title">
           <div class="guide-heading">
             <span class="guide-symbol" aria-hidden="true">?</span>
@@ -231,74 +243,10 @@
           />
         </div>
 
-        <section class="format-panel">
-          <div class="section-head">
-            <h2>Output format</h2>
-          </div>
-          <div class="formats" role="radiogroup" aria-label="Output format">
-            <label
-              class="format"
-              title="Triangle mesh for 3D printing. Colors and textures are not included."
-            >
-              <input type="radio" name="format" value="stl" checked />
-              <span class="format-body">
-                <strong>STL</strong>
-                <small>3D printing</small>
-              </span>
-            </label>
-            <label
-              class="format"
-              title="ZIP with an OBJ mesh, MTL material file and available textures for 3D editors."
-            >
-              <input type="radio" name="format" value="obj" />
-              <span class="format-body">
-                <strong>OBJ</strong>
-                <small>OBJ + MTL + maps</small>
-              </span>
-            </label>
-            <label
-              class="format"
-              title="ZIP with a .gltf file, binary geometry and separate texture files."
-            >
-              <input type="radio" name="format" value="gltf" />
-              <span class="format-body">
-                <strong>glTF</strong>
-                <small>Editable files</small>
-              </span>
-            </label>
-            <label
-              class="format"
-              title="One decoded GLB file with geometry, materials and embedded textures."
-            >
-              <input type="radio" name="format" value="glb" />
-              <span class="format-body">
-                <strong>GLB</strong>
-                <small>All in one file</small>
-              </span>
-            </label>
-            <label
-              class="format"
-              title="Original file from Tripo. Saved as FBX, GLB or ZIP, depending on what Tripo provides."
-            >
-              <input type="radio" name="format" value="fbx" />
-              <span class="format-body">
-                <strong>FBX</strong>
-                <small>Original Tripo file</small>
-              </span>
-            </label>
-            <label
-              class="format"
-              title="ZIP of embedded image maps, such as base color and normals. No mesh."
-            >
-              <input type="radio" name="format" value="textures" />
-              <span class="format-body">
-                <strong>Textures</strong>
-                <small>Image maps only</small>
-              </span>
-            </label>
-          </div>
-          <p id="format-description" class="format-description"></p>
-        </section>
+        <p class="model-file-hint">
+          <strong>If a model file is unavailable,</strong> open the model on its site and let it
+          load. Then reopen Meshport and select the same model.
+        </p>
 
         <footer>
           <div class="status-row">
@@ -307,56 +255,20 @@
           </div>
           <progress id="progress" hidden></progress>
           <div class="actions">
-            <button id="inspect" class="ghost" type="button">Inspect</button>
-            <button id="convert" type="button">Download STL</button>
+            <button
+              id="inspect"
+              class="ghost"
+              type="button"
+              title="Check geometry and embedded textures"
+            >
+              Inspect
+            </button>
+            <button id="convert" type="button">Download</button>
           </div>
         </footer>
 
         <details id="advanced-options" class="advanced-options">
-          <summary>Advanced export options</summary>
-          <section class="export-tools">
-            <div class="section-head"><h2>Export preset</h2></div>
-            <div class="preset-controls">
-              <select id="preset-select" aria-label="Export preset">
-                <option value="">Choose a preset</option>
-              </select>
-              <input
-                id="preset-name"
-                type="text"
-                placeholder="New preset name"
-                aria-label="New preset name"
-                maxlength="48"
-                spellcheck="false"
-              />
-              <button
-                id="preset-save"
-                class="ghost"
-                type="button"
-                title="Save current settings as preset"
-              >
-                Save
-              </button>
-              <button
-                id="preset-delete"
-                class="link-button"
-                type="button"
-                title="Delete custom preset"
-                hidden
-              >
-                Delete
-              </button>
-            </div>
-          </section>
-
-          <label class="switch-row" id="png-row">
-            <span class="switch-text">
-              <strong>Convert supported textures to PNG</strong>
-              <small>OBJ and glTF only. Keeps PNG and JPEG.</small>
-            </span>
-            <input id="png" type="checkbox" checked />
-            <span class="switch" aria-hidden="true"></span>
-          </label>
-
+          <summary>Model tools</summary>
           <details id="texture-box" class="textures" hidden>
             <summary>
               <span id="texture-summary">Textures</span>
@@ -374,22 +286,21 @@
             <ul id="texture-list"></ul>
           </details>
 
-          <section id="diagnostics-box" class="export-tools" hidden>
-            <div class="section-head"><h2>Compatibility</h2></div>
-            <ul id="diagnostics-list" class="diagnostics-list"></ul>
-          </section>
-
           <section class="export-tools">
             <div class="section-head"><h2>3D preview</h2></div>
             <p class="tool-hint">Drag to rotate. Scroll to zoom.</p>
             <button id="preview-open" class="ghost" type="button">Open preview</button>
             <div id="preview-panel" class="preview-panel" hidden>
+              <p id="preview-status" class="tool-hint" role="status"></p>
               <img
                 id="preview-image"
                 alt="Rotatable render of the selected 3D model"
                 draggable="false"
+                hidden
               />
-              <button id="preview-reset" class="link-button" type="button">Reset view</button>
+              <button id="preview-reset" class="link-button" type="button" hidden>
+                Reset view
+              </button>
             </div>
           </section>
         </details>
@@ -399,7 +310,7 @@
         <div class="settings-intro">
           <div>
             <h2>Settings</h2>
-            <p>Downloads, formats and local data.</p>
+            <p>Downloads and local data.</p>
           </div>
           <span class="settings-saved" id="settings-feedback" role="status">
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 10 4 4 8-8" /></svg>
@@ -453,58 +364,6 @@
           </div>
         </section>
 
-        <section class="setting">
-          <div class="settings-heading">
-            <span class="settings-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24">
-                <path d="m12 3 9 5-9 5-9-5 9-5zM3 8v8l9 5 9-5V8M12 13v8" />
-              </svg>
-            </span>
-            <div>
-              <h2>Default format</h2>
-              <p>Used when you open the exporter</p>
-            </div>
-          </div>
-          <div
-            class="settings-formats chips"
-            id="default-formats"
-            role="radiogroup"
-            aria-label="Default output format"
-          >
-            <label class="chip"
-              ><input type="radio" name="default-format" value="stl" checked /><span
-                ><strong>STL</strong><small>3D printing</small></span
-              ></label
-            >
-            <label class="chip"
-              ><input type="radio" name="default-format" value="obj" /><span
-                ><strong>OBJ</strong><small>3D editors</small></span
-              ></label
-            >
-            <label class="chip"
-              ><input type="radio" name="default-format" value="gltf" /><span
-                ><strong>glTF</strong><small>Separate files</small></span
-              ></label
-            >
-            <label class="chip"
-              ><input type="radio" name="default-format" value="glb" /><span
-                ><strong>GLB</strong><small>Single file</small></span
-              ></label
-            >
-            <label class="chip"
-              ><input type="radio" name="default-format" value="fbx" /><span
-                ><strong>FBX</strong><small>Tripo original</small></span
-              ></label
-            >
-            <label class="chip"
-              ><input type="radio" name="default-format" value="textures" /><span
-                ><strong>Textures</strong><small>Image maps</small></span
-              ></label
-            >
-          </div>
-          <p id="settings-format-description" class="settings-format-description"></p>
-        </section>
-
         <section class="setting settings-maintenance">
           <div class="settings-heading">
             <span class="settings-icon" aria-hidden="true">
@@ -527,7 +386,7 @@
           <div class="settings-action-row">
             <div>
               <strong>Restore defaults</strong>
-              <p>Resets export and download preferences.</p>
+              <p>Resets download preferences.</p>
             </div>
             <button id="reset-settings" class="settings-button settings-reset" type="button">
               Reset
@@ -540,7 +399,7 @@
           <div class="about-brand">
             <img class="about-mark" src="icons/m-mark.png" alt="" width="44" height="44" />
             <div class="about-text">
-              <p class="about-name">Meshport <span id="version">1.1.0</span></p>
+              <p class="about-name">Meshport <span id="version">1.2.0</span></p>
               <p class="about-by">
                 Built by
                 <a href="https://github.com/kaikochumi" target="_blank" rel="noreferrer"

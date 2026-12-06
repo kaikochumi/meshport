@@ -42,14 +42,14 @@ jobs:
               "To update an existing installation, replace the extension folder "
               "and click **Reload** on the extensions page. Reload your Tripo "
               "and Meshy tabs afterwards.\n\n"
-              "FBX exports are available for Tripo models only.\n"
+              "Download saves the original file provided by Tripo Studio or Meshy.\n"
           )
           Path("release-notes.md").write_text(notes, encoding="utf-8")
           PY
 
       - name: Package the extension
         run: |
-          zip -qr "meshport-${{ github.ref_name }}.zip" chrome-extension
+          zip -qr "meshport-${{ github.ref_name }}.zip" chrome-extension LICENSE THIRD_PARTY_NOTICES.md
           sha256sum "meshport-${{ github.ref_name }}.zip" > "meshport-${{ github.ref_name }}.sha256"
 
       - name: Publish the release

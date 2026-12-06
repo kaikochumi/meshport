@@ -1,1 +1,2 @@
 * text=auto eol=lf
+chrome-extension/vendor/*.js -whitespace linguist-generated=true
