@@ -138,320 +138,327 @@
         </button>
       </div>
 
-      <div id="view-export" class="view">
-        <div class="update-row">
-          <span id="update-status" role="status"></span>
-          <a
-            id="update-release"
-            href="https://github.com/kaikochumi/meshport/releases/latest"
-            target="_blank"
-            rel="noreferrer"
-            hidden
-            >View GitHub release</a
-          >
-          <button id="check-updates" class="link-button" type="button">Check for updates</button>
-        </div>
-        <section class="source-guide" aria-labelledby="guide-title">
-          <div class="guide-heading">
-            <span class="guide-symbol" aria-hidden="true">?</span>
-            <h2 id="guide-title">How to use Tripo</h2>
-            <a id="guide-link" href="https://studio.tripo3d.ai/" target="_blank" rel="noreferrer"
-              >Open site ↗</a
+      <div class="content-scroll">
+        <div id="view-export" class="view">
+          <div class="update-row">
+            <span id="update-status" role="status"></span>
+            <a
+              id="update-release"
+              href="https://github.com/kaikochumi/meshport/releases/latest"
+              target="_blank"
+              rel="noreferrer"
+              hidden
+              >View GitHub release</a
             >
+            <button id="check-updates" class="link-button" type="button">Check for updates</button>
           </div>
-          <p id="guide-copy" class="tool-hint"></p>
-        </section>
-        <section class="library-panel">
-          <div class="section-head">
-            <h2>Model library</h2>
-            <span id="model-count" class="count">0</span>
-          </div>
-          <div id="library-tools" class="library-tools" hidden>
-            <div class="search-field">
-              <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <circle
-                  cx="11"
-                  cy="11"
-                  r="6.5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                />
-                <path
-                  d="m16 16 4.5 4.5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                />
-              </svg>
-              <input
-                id="search"
-                type="text"
-                placeholder="Search models"
-                aria-label="Search models"
-                autocomplete="off"
-                spellcheck="false"
-              />
-              <button
-                id="search-clear"
-                class="search-clear"
-                type="button"
-                title="Clear search"
-                aria-label="Clear search"
-                hidden
+          <section class="source-guide" aria-labelledby="guide-title">
+            <div class="guide-heading">
+              <span class="guide-symbol" aria-hidden="true">?</span>
+              <h2 id="guide-title">How to use Tripo</h2>
+              <a id="guide-link" href="https://studio.tripo3d.ai/" target="_blank" rel="noreferrer"
+                >Open site ↗</a
               >
-                &times;
+            </div>
+            <p id="guide-copy" class="tool-hint"></p>
+          </section>
+          <section class="library-panel">
+            <div class="section-head">
+              <h2>Model library</h2>
+              <span id="model-count" class="count">0</span>
+            </div>
+            <div id="library-tools" class="library-tools" hidden>
+              <div class="search-field">
+                <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle
+                    cx="11"
+                    cy="11"
+                    r="6.5"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  />
+                  <path
+                    d="m16 16 4.5 4.5"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                  />
+                </svg>
+                <input
+                  id="search"
+                  type="text"
+                  placeholder="Search models"
+                  aria-label="Search models"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+                <button
+                  id="search-clear"
+                  class="search-clear"
+                  type="button"
+                  title="Clear search"
+                  aria-label="Clear search"
+                  hidden
+                >
+                  &times;
+                </button>
+              </div>
+              <div class="sort" role="group" aria-label="Sort models">
+                <button id="sort-date" class="sort-button" type="button" aria-pressed="true">
+                  Newest
+                </button>
+                <button id="sort-name" class="sort-button" type="button" aria-pressed="false">
+                  Name
+                </button>
+              </div>
+            </div>
+            <div id="select-bar" class="select-bar" hidden>
+              <span id="select-count" class="select-count">None selected</span>
+              <button id="select-all" class="link-button" type="button">Select all</button>
+              <button id="select-clear" class="link-button" type="button">Clear</button>
+              <button id="export-selected" class="select-export" type="button" disabled>
+                Export
               </button>
             </div>
-            <div class="sort" role="group" aria-label="Sort models">
-              <button id="sort-date" class="sort-button" type="button" aria-pressed="true">
-                Newest
-              </button>
-              <button id="sort-name" class="sort-button" type="button" aria-pressed="false">
-                Name
-              </button>
+            <div
+              id="links"
+              class="models"
+              role="listbox"
+              aria-label="Models"
+              aria-multiselectable="true"
+            >
+              <p class="empty">Reading your Tripo library...</p>
             </div>
-          </div>
-          <div id="select-bar" class="select-bar" hidden>
-            <span id="select-count" class="select-count">None selected</span>
-            <button id="select-all" class="link-button" type="button">Select all</button>
-            <button id="select-clear" class="link-button" type="button">Clear</button>
-            <button id="export-selected" class="select-export" type="button" disabled>
-              Export
-            </button>
-          </div>
-          <div
-            id="links"
-            class="models"
-            role="listbox"
-            aria-label="Models"
-            aria-multiselectable="true"
-          >
-            <p class="empty">Reading your Tripo library...</p>
-          </div>
-        </section>
+          </section>
 
-        <div class="field export-name">
-          <label for="base-name">File name</label>
-          <input
-            id="base-name"
-            type="text"
-            placeholder="model"
-            autocomplete="off"
-            spellcheck="false"
-          />
+          <div class="field export-name">
+            <label for="base-name">File name</label>
+            <input
+              id="base-name"
+              type="text"
+              placeholder="model"
+              autocomplete="off"
+              spellcheck="false"
+            />
+          </div>
+
+          <p class="model-file-hint">
+            <strong>If a model file is unavailable,</strong> open the model on its site and let it
+            load. Then reopen Meshport and select the same model.
+          </p>
+
+          <details id="advanced-options" class="advanced-options">
+            <summary>Model tools</summary>
+            <details id="texture-box" class="textures" hidden>
+              <summary>
+                <span id="texture-summary">Textures</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="m7 10 5 5 5-5"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </summary>
+              <ul id="texture-list"></ul>
+            </details>
+
+            <section class="export-tools">
+              <div class="section-head"><h2>3D preview</h2></div>
+              <p class="tool-hint">Drag to rotate. Scroll to zoom.</p>
+              <button id="preview-open" class="ghost" type="button">Open preview</button>
+              <div id="preview-panel" class="preview-panel" hidden>
+                <p id="preview-status" class="tool-hint" role="status"></p>
+                <img
+                  id="preview-image"
+                  alt="Rotatable render of the selected 3D model"
+                  draggable="false"
+                  hidden
+                />
+                <button id="preview-reset" class="link-button" type="button" hidden>
+                  Reset view
+                </button>
+              </div>
+            </section>
+          </details>
         </div>
 
-        <p class="model-file-hint">
-          <strong>If a model file is unavailable,</strong> open the model on its site and let it
-          load. Then reopen Meshport and select the same model.
-        </p>
-
-        <footer>
-          <div class="status-row">
-            <span class="dot" aria-hidden="true"></span>
-            <p id="status" aria-live="polite">Ready.</p>
+        <div id="view-settings" class="view" hidden>
+          <div class="settings-intro">
+            <div>
+              <h2>Settings</h2>
+              <p>Downloads and local data.</p>
+            </div>
+            <span class="settings-saved" id="settings-feedback" role="status">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 10 4 4 8-8" /></svg>
+              <span id="settings-feedback-text">Auto-save on</span>
+            </span>
           </div>
-          <progress id="progress" hidden></progress>
-          <div class="actions">
-            <button
-              id="inspect"
-              class="ghost"
-              type="button"
-              title="Check geometry and embedded textures"
-            >
-              Inspect
-            </button>
-            <button id="convert" type="button">Download</button>
-          </div>
-        </footer>
 
-        <details id="advanced-options" class="advanced-options">
-          <summary>Model tools</summary>
-          <details id="texture-box" class="textures" hidden>
-            <summary>
-              <span id="texture-summary">Textures</span>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path
-                  d="m7 10 5 5 5-5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
+          <section class="setting">
+            <div class="settings-heading">
+              <span class="settings-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10H3z" />
+                  <path d="M12 10v6m-3-3 3 3 3-3" />
+                </svg>
+              </span>
+              <div>
+                <h2>Downloads</h2>
+                <p>Where exported files go</p>
+              </div>
+            </div>
+            <label class="switch-row" id="ask-save-row">
+              <span class="switch-text">
+                <strong>Ask where to save</strong>
+                <small>Show the browser's save dialog each time.</small>
+              </span>
+              <input id="ask-save" type="checkbox" />
+              <span class="switch" aria-hidden="true"></span>
+            </label>
+            <div class="field folder-block" id="folder-field">
+              <label for="subfolder">Downloads subfolder</label>
+              <div class="settings-folder-input">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10H3z" />
+                </svg>
+                <input
+                  id="subfolder"
+                  type="text"
+                  placeholder="Downloads root"
+                  autocomplete="off"
+                  spellcheck="false"
+                  aria-describedby="path-preview"
                 />
-              </svg>
-            </summary>
-            <ul id="texture-list"></ul>
-          </details>
-
-          <section class="export-tools">
-            <div class="section-head"><h2>3D preview</h2></div>
-            <p class="tool-hint">Drag to rotate. Scroll to zoom.</p>
-            <button id="preview-open" class="ghost" type="button">Open preview</button>
-            <div id="preview-panel" class="preview-panel" hidden>
-              <p id="preview-status" class="tool-hint" role="status"></p>
-              <img
-                id="preview-image"
-                alt="Rotatable render of the selected 3D model"
-                draggable="false"
-                hidden
-              />
-              <button id="preview-reset" class="link-button" type="button" hidden>
-                Reset view
+              </div>
+              <p class="path-preview" id="path-preview">Downloads/Meshport/model.glb</p>
+            </div>
+            <div class="settings-download-footer">
+              <p class="hint" id="save-note">Files stay inside Downloads.</p>
+              <button id="open-downloads" class="settings-link" type="button">
+                Open folder <span aria-hidden="true">↗</span>
               </button>
             </div>
           </section>
-        </details>
-      </div>
 
-      <div id="view-settings" class="view" hidden>
-        <div class="settings-intro">
-          <div>
-            <h2>Settings</h2>
-            <p>Downloads and local data.</p>
-          </div>
-          <span class="settings-saved" id="settings-feedback" role="status">
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 10 4 4 8-8" /></svg>
-            <span id="settings-feedback-text">Auto-save on</span>
-          </span>
+          <section class="setting settings-maintenance">
+            <div class="settings-heading">
+              <span class="settings-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path d="M4 7h16M6 7l1 13h10l1-13M9 7V4h6v3M10 11v5m4-5v5" />
+                </svg>
+              </span>
+              <div>
+                <h2>Maintenance</h2>
+                <p>Manage local preferences and previews</p>
+              </div>
+            </div>
+            <div class="settings-action-row">
+              <div>
+                <strong>Preview cache</strong>
+                <p id="preview-count" class="about-count">No previews cached</p>
+              </div>
+              <button id="clear-previews" class="settings-button" type="button">Clear cache</button>
+            </div>
+            <div class="settings-action-row">
+              <div>
+                <strong>Restore defaults</strong>
+                <p>Resets download preferences.</p>
+              </div>
+              <button id="reset-settings" class="settings-button settings-reset" type="button">
+                Reset
+              </button>
+            </div>
+            <p id="maintenance-feedback" class="maintenance-feedback" role="status" hidden></p>
+          </section>
+
+          <section class="setting about">
+            <div class="about-brand">
+              <img class="about-mark" src="icons/m-mark.png" alt="" width="44" height="44" />
+              <div class="about-text">
+                <p class="about-name">Meshport <span id="version">1.2.0</span></p>
+                <p class="about-by">
+                  Built by
+                  <a href="https://github.com/kaikochumi" target="_blank" rel="noreferrer"
+                    >@kaikochumi</a
+                  >
+                </p>
+              </div>
+            </div>
+            <div class="settings-about-links">
+              <a
+                href="https://github.com/kaikochumi/meshport#readme"
+                target="_blank"
+                rel="noreferrer"
+                >Documentation <span aria-hidden="true">↗</span></a
+              >
+              <a
+                href="https://github.com/kaikochumi/meshport/issues"
+                target="_blank"
+                rel="noreferrer"
+                >Report a bug <span aria-hidden="true">↗</span></a
+              >
+            </div>
+          </section>
         </div>
 
-        <section class="setting">
-          <div class="settings-heading">
-            <span class="settings-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24">
-                <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10H3z" />
-                <path d="M12 10v6m-3-3 3 3 3-3" />
-              </svg>
-            </span>
-            <div>
-              <h2>Downloads</h2>
-              <p>Where exported files go</p>
+        <div id="view-queue" class="view" hidden>
+          <section class="queue-panel">
+            <div class="section-head">
+              <h2>Export queue</h2>
+              <span id="queue-count" class="count">0</span>
             </div>
-          </div>
-          <label class="switch-row" id="ask-save-row">
-            <span class="switch-text">
-              <strong>Ask where to save</strong>
-              <small>Show the browser's save dialog each time.</small>
-            </span>
-            <input id="ask-save" type="checkbox" />
-            <span class="switch" aria-hidden="true"></span>
-          </label>
-          <div class="field folder-block" id="folder-field">
-            <label for="subfolder">Downloads subfolder</label>
-            <div class="settings-folder-input">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10H3z" />
-              </svg>
-              <input
-                id="subfolder"
-                type="text"
-                placeholder="Downloads root"
-                autocomplete="off"
-                spellcheck="false"
-                aria-describedby="path-preview"
-              />
+            <p id="queue-summary-line" class="queue-summary-line" hidden></p>
+            <div class="queue-toolbar" hidden>
+              <button id="queue-resume" class="ghost queue-resume" type="button" hidden>
+                Resume queue
+              </button>
+              <button id="queue-clear" class="link-button" type="button" hidden>
+                Clear finished
+              </button>
             </div>
-            <p class="path-preview" id="path-preview">Downloads/Meshport/model.glb</p>
-          </div>
-          <div class="settings-download-footer">
-            <p class="hint" id="save-note">Files stay inside Downloads.</p>
-            <button id="open-downloads" class="settings-link" type="button">
-              Open folder <span aria-hidden="true">↗</span>
-            </button>
-          </div>
-        </section>
+            <ul id="queue-list" class="queue" aria-label="Export queue"></ul>
+            <p id="queue-empty" class="empty">Select models in the library and press Export.</p>
+          </section>
+          <p class="queue-note">
+            The queue exports one model at a time and continues when this popup closes.
+          </p>
+        </div>
 
-        <section class="setting settings-maintenance">
-          <div class="settings-heading">
-            <span class="settings-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24">
-                <path d="M4 7h16M6 7l1 13h10l1-13M9 7V4h6v3M10 11v5m4-5v5" />
-              </svg>
-            </span>
-            <div>
-              <h2>Maintenance</h2>
-              <p>Manage local preferences and previews</p>
+        <div id="view-history" class="view" hidden>
+          <section class="queue-panel">
+            <div class="section-head">
+              <h2>Export history</h2>
+              <button id="history-clear" class="link-button" type="button">Clear history</button>
             </div>
-          </div>
-          <div class="settings-action-row">
-            <div>
-              <strong>Preview cache</strong>
-              <p id="preview-count" class="about-count">No previews cached</p>
-            </div>
-            <button id="clear-previews" class="settings-button" type="button">Clear cache</button>
-          </div>
-          <div class="settings-action-row">
-            <div>
-              <strong>Restore defaults</strong>
-              <p>Resets download preferences.</p>
-            </div>
-            <button id="reset-settings" class="settings-button settings-reset" type="button">
-              Reset
-            </button>
-          </div>
-          <p id="maintenance-feedback" class="maintenance-feedback" role="status" hidden></p>
-        </section>
-
-        <section class="setting about">
-          <div class="about-brand">
-            <img class="about-mark" src="icons/m-mark.png" alt="" width="44" height="44" />
-            <div class="about-text">
-              <p class="about-name">Meshport <span id="version">1.2.0</span></p>
-              <p class="about-by">
-                Built by
-                <a href="https://github.com/kaikochumi" target="_blank" rel="noreferrer"
-                  >@kaikochumi</a
-                >
-              </p>
-            </div>
-          </div>
-          <div class="settings-about-links">
-            <a href="https://github.com/kaikochumi/meshport#readme" target="_blank" rel="noreferrer"
-              >Documentation <span aria-hidden="true">↗</span></a
-            >
-            <a href="https://github.com/kaikochumi/meshport/issues" target="_blank" rel="noreferrer"
-              >Report a bug <span aria-hidden="true">↗</span></a
-            >
-          </div>
-        </section>
+            <ul id="history-list" class="queue" aria-label="Completed downloads"></ul>
+            <p id="history-empty" class="empty">Completed downloads will appear here.</p>
+          </section>
+        </div>
       </div>
-
-      <div id="view-queue" class="view" hidden>
-        <section class="queue-panel">
-          <div class="section-head">
-            <h2>Export queue</h2>
-            <span id="queue-count" class="count">0</span>
-          </div>
-          <p id="queue-summary-line" class="queue-summary-line" hidden></p>
-          <div class="queue-toolbar" hidden>
-            <button id="queue-resume" class="ghost queue-resume" type="button" hidden>
-              Resume queue
-            </button>
-            <button id="queue-clear" class="link-button" type="button" hidden>
-              Clear finished
-            </button>
-          </div>
-          <ul id="queue-list" class="queue" aria-label="Export queue"></ul>
-          <p id="queue-empty" class="empty">Select models in the library and press Export.</p>
-        </section>
-        <p class="queue-note">
-          The queue exports one model at a time. Keep the popup open while it runs.
-        </p>
-      </div>
-
-      <div id="view-history" class="view" hidden>
-        <section class="queue-panel">
-          <div class="section-head">
-            <h2>Export history</h2>
-            <button id="history-clear" class="link-button" type="button">Clear history</button>
-          </div>
-          <ul id="history-list" class="queue" aria-label="Completed downloads"></ul>
-          <p id="history-empty" class="empty">Completed downloads will appear here.</p>
-        </section>
-      </div>
+      <footer id="export-actions">
+        <div class="status-row">
+          <span class="dot" aria-hidden="true"></span>
+          <p id="status" aria-live="polite">Ready.</p>
+        </div>
+        <progress id="progress" hidden></progress>
+        <div class="actions">
+          <button
+            id="inspect"
+            class="ghost"
+            type="button"
+            title="Check geometry and embedded textures"
+          >
+            Inspect
+          </button>
+          <button id="convert" type="button">Download</button>
+        </div>
+      </footer>
     </main>
 
     <iframe id="sandbox" src="sandbox.html" hidden></iframe>

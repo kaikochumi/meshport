@@ -108,6 +108,87 @@ function meshportModelKind(bytes) {
   return "unknown";
 }
 
+async function meshportReadResponse(response, maxBytes, onProgress = () => {}) {
+  const declared = Number(response.headers.get("content-length")) || 0;
+  if (declared > maxBytes) throw new Error("Model exceeds the 512 MB safety limit.");
+  if (!response.body) {
+    const buffer = await response.arrayBuffer();
+    if (buffer.byteLength > maxBytes) throw new Error("Model exceeds the 512 MB safety limit.");
+    onProgress(buffer.byteLength, declared);
+    return buffer;
+  }
+  const reader = response.body.getReader();
+  let output = declared > 0 ? new Uint8Array(declared) : null;
+  let chunks = output ? null : [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (size + value.byteLength > maxBytes)
+        throw new Error("Model exceeds the 512 MB safety limit.");
+      if (output && size + value.byteLength > output.byteLength) {
+        chunks = [output.subarray(0, size)];
+        output = null;
+      }
+      if (output) output.set(value, size);
+      else chunks.push(value);
+      size += value.byteLength;
+      onProgress(size, declared);
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+  if (output) return size === output.byteLength ? output.buffer : output.buffer.slice(0, size);
+  output = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    output.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return output.buffer;
+}
+
+function meshportValidateGlb(bytes) {
+  if (!(bytes instanceof Uint8Array) || bytes.byteLength < 20)
+    throw new Error("GLB is incomplete.");
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (
+    meshportModelKind(bytes) !== "glb" ||
+    view.getUint32(4, true) !== 2 ||
+    view.getUint32(8, true) !== bytes.byteLength
+  ) {
+    throw new Error("GLB header or length is invalid.");
+  }
+  let offset = 12;
+  let first = true;
+  let json = null;
+  while (offset < bytes.byteLength) {
+    if (offset + 8 > bytes.byteLength) throw new Error("GLB chunk header is incomplete.");
+    const size = view.getUint32(offset, true);
+    const type = view.getUint32(offset + 4, true);
+    offset += 8;
+    if (size % 4 !== 0 || size > bytes.byteLength - offset)
+      throw new Error("GLB chunk length is invalid.");
+    if (first) {
+      if (type !== 0x4e4f534a) throw new Error("GLB is missing its JSON chunk.");
+      try {
+        json = JSON.parse(new TextDecoder().decode(bytes.subarray(offset, offset + size)));
+      } catch {
+        throw new Error("GLB JSON chunk is invalid.");
+      }
+      if (!json || json.asset?.version !== "2.0") throw new Error("GLB asset version is invalid.");
+      first = false;
+    } else if (type === 0x4e4f534a) {
+      throw new Error("GLB contains multiple JSON chunks.");
+    }
+    offset += size;
+  }
+  if (first) throw new Error("GLB is missing its JSON chunk.");
+  return json;
+}
+
 function zipEndOfCentralDirectory(view) {
   const lowest = Math.max(0, view.byteLength - 66_000);
   for (let offset = view.byteLength - 22; offset >= lowest; offset--) {
@@ -263,3 +344,7 @@ globalThis.tripoProjectIdFromDetailUrl = tripoProjectIdFromDetailUrl;
 globalThis.tripoLibraryProject = tripoLibraryProject;
 globalThis.meshportModelKind = meshportModelKind;
 globalThis.meshportModelFromZip = meshportModelFromZip;
+
+globalThis.meshportValidateGlb = meshportValidateGlb;
+
+globalThis.meshportReadResponse = meshportReadResponse;

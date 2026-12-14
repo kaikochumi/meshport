@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Meshport",
   "version": "1.2.0",
-  "description": "Browse and export your Tripo and Meshy 3D models.",
+  "description": "Browse, preview, and download Tripo and Meshy models with local decoding and background batches.",
   "homepage_url": "https://github.com/kaikochumi/meshport",
   "icons": {
     "16": "icons/icon-16.png",
@@ -18,36 +18,36 @@
       "32": "icons/icon-32.png"
     }
   },
-  "permissions": ["activeTab", "downloads", "scripting", "storage", "webRequest"],
+  "permissions": ["activeTab", "downloads", "scripting", "storage", "webRequest", "offscreen"],
   "host_permissions": [
-    "*://tripo3d.ai/*",
-    "*://*.tripo3d.ai/*",
-    "*://tripo3d.com/*",
-    "*://*.tripo3d.com/*",
-    "*://meshy.ai/*",
-    "*://*.meshy.ai/*"
+    "https://tripo3d.ai/*",
+    "https://*.tripo3d.ai/*",
+    "https://tripo3d.com/*",
+    "https://*.tripo3d.com/*",
+    "https://meshy.ai/*",
+    "https://*.meshy.ai/*"
   ],
   "content_scripts": [
     {
-      "matches": ["*://tripo3d.ai/*", "*://*.tripo3d.ai/*"],
+      "matches": ["https://tripo3d.ai/*", "https://*.tripo3d.ai/*"],
       "js": ["main-world.js"],
       "run_at": "document_start",
       "world": "MAIN"
     },
     {
-      "matches": ["*://tripo3d.ai/*", "*://*.tripo3d.ai/*"],
+      "matches": ["https://tripo3d.ai/*", "https://*.tripo3d.ai/*"],
       "js": ["shared.js", "content.js"],
       "run_at": "document_idle"
     },
     {
-      "matches": ["*://meshy.ai/*", "*://*.meshy.ai/*"],
+      "matches": ["https://meshy.ai/*", "https://*.meshy.ai/*"],
       "js": ["meshy-world.js"],
       "run_at": "document_start",
       "world": "MAIN"
     },
     {
-      "matches": ["*://meshy.ai/*", "*://*.meshy.ai/*"],
-      "js": ["shared.js", "content.js"],
+      "matches": ["https://meshy.ai/*", "https://*.meshy.ai/*"],
+      "js": ["shared.js", "meshy-viewer.js", "content.js"],
       "run_at": "document_idle"
     }
   ],
@@ -60,5 +60,6 @@
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'",
     "sandbox": "sandbox allow-scripts allow-downloads; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; child-src 'self'"
-  }
+  },
+  "optional_host_permissions": ["https://*/*"]
 }

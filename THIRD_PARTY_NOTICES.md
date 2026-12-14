@@ -33,3 +33,5 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Meshy viewer decoding follows the approach in https://github.com/ChesterTheCatt/meshy-ai-to-stl. `chrome-extension/vendor/mesh_loader.js` and `mesh_loader.wasm` are Meshy resources retrieved from `https://www.meshy.ai/pt-BR/resource/decrypt/` on 2026-12-14; they are not covered by the MIT notice above.

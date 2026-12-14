@@ -2,6 +2,26 @@
 
 All notable changes to Meshport are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Added
+
+- Decode Meshy viewer `.meshy` assets locally to GLB in the extension's WebAssembly sandbox when a matching model asset is available.
+- Keep batch exports running in the background after the popup closes while the browser remains open.
+- Request optional access to individual external model hosts when needed instead of granting access to all sites by default.
+- Add tests for model association, streaming, GLB validation, background downloads, and optional local Meshy fixtures.
+
+### Changed
+
+- Refresh the popup's visual design and keep the action bar separate from the scrolling library.
+- Show download progress and reduce memory copies when the response size is known.
+- Improve Meshy model identification and validate decoded GLB structure before saving.
+
+### Fixed
+
+- Preserve useful errors when refreshing an expired Meshy link.
+- Recover the decoder initialization after a failed attempt and prevent malformed Meshy output from being saved as GLB.
+
 ## [1.2.0] - 2026-12-06
 
 ### Added

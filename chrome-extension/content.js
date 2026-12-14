@@ -639,10 +639,16 @@ function meshyTaskModel(task) {
   // keeps the popup from offering an export that cannot succeed.
   if (status && status !== "SUCCEEDED") return null;
   const cached = meshyStatusByTask.get(id);
+  const knownUrl = meshyTaskUrl(task) || cached?.modelUrl || "";
+  const viewerUrl = globalThis.meshportViewerForTask(
+    performance.getEntriesByType("resource"),
+    id,
+    knownUrl,
+  );
   return {
     kind: "meshy",
     projectId: id,
-    url: meshyTaskUrl(task) || cached?.modelUrl || "",
+    url: viewerUrl || knownUrl || "",
     name: typeof task?.name === "string" ? task.name : "",
     createdAt: meshyTaskCreatedAt(task),
     previewUrl: meshyTaskPreview(task) || cached?.previewUrl || "",
@@ -682,6 +688,14 @@ async function meshyReadTask(taskId) {
 // bearer token, which the extension deliberately does not read.
 async function meshyResolveTask(taskId, { fresh = false } = {}) {
   const cached = meshyStatusByTask.get(taskId);
+  const listedTask = meshyTaskList.find((item) => item?.id === taskId);
+  const knownUrl = (listedTask && meshyTaskUrl(listedTask)) || cached?.modelUrl || "";
+  const viewerUrl = globalThis.meshportViewerForTask(
+    performance.getEntriesByType("resource"),
+    taskId,
+    knownUrl,
+  );
+  if (viewerUrl) return { id: taskId, modelUrl: viewerUrl, at: Date.now() };
   if (!fresh && cached?.modelUrl) return cached;
 
   const fromList = async () => {
@@ -760,10 +774,9 @@ async function meshyResolveTask(taskId, { fresh = false } = {}) {
 }
 
 async function meshyLibrary() {
-  if (!meshyDeviceId()) {
-    throw new Error(
-      "Meshport could not read the Meshy session. Reload the Meshy tab, then rescan.",
-    );
+  if (!meshyDeviceId() && !meshyTaskList.length) {
+    window.postMessage({ source: "meshport", type: "meshy-sync" }, "*");
+    await new Promise((resolve) => setTimeout(resolve, 300));
   }
   // The page list is the only source the extension has for signed links
   // without the workspace bearer token. Give a replay a moment to arrive when

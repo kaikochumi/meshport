@@ -10,7 +10,7 @@ const QUEUE_STATES = Object.freeze({
   cancelled: "cancelled",
 });
 
-const QUEUE_INTERRUPTED = "The popup closed before this export finished. Retry when ready.";
+const QUEUE_INTERRUPTED = "The background export stopped before it finished. Retry when ready.";
 
 function createExportQueue(options = {}) {
   const run = typeof options.run === "function" ? options.run : null;
@@ -226,7 +226,7 @@ function createExportQueue(options = {}) {
     return drain().then(snapshot);
   }
 
-  // Anything that was mid-flight when the popup closed comes back as failed,
+  // Anything that was mid-flight when the background process stopped comes back as failed,
   // never as completed: the download was never confirmed.
   function restore(stored) {
     if (!Array.isArray(stored)) return;

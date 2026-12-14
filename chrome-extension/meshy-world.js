@@ -7,6 +7,8 @@
 (() => {
   if (window.__meshportMeshyHook) return;
   window.__meshportMeshyHook = true;
+  // Keep enough resource timing entries for a model opened in a busy workspace.
+  if (typeof performance !== "undefined") performance.setResourceTimingBufferSize?.(5000);
 
   const STATUS_RE =
     /meshyd-api\/web\/v1\/tasks\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/status/i;

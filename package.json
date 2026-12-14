@@ -3,7 +3,7 @@
   "version": "1.2.0",
   "private": true,
   "type": "module",
-  "description": "Browser extension that exports Tripo Studio and Meshy models to STL, OBJ, glTF, GLB, native Tripo FBX, or textures.",
+  "description": "Browse, preview, and download Tripo and Meshy 3D models with local decoding and background batches.",
   "keywords": [
     "browser-extension",
     "tripo",
@@ -34,7 +34,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
-    "lint:fix": "eslint . --fix"
+    "lint:fix": "eslint . --fix",
+    "test:e2e:background": "node tools/e2e-background.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -199,3 +199,238 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 });
+
+// The service worker owns queue state; an offscreen document owns model bytes.
+importScripts("export-queue.js");
+const EXPORT_QUEUE_KEY = "meshport/queue/v1";
+const queueProgress = new Map();
+let queueSaveChain = Promise.resolve();
+let queueHostCreation;
+
+function queueStore(items) {
+  const snapshot = structuredClone(items);
+  queueSaveChain = queueSaveChain
+    .then(() => chrome.storage.session.set({ [EXPORT_QUEUE_KEY]: snapshot }))
+    .catch((error) => console.error("Queue save failed", error));
+}
+
+async function ensureQueueHost() {
+  if (await chrome.offscreen.hasDocument()) return;
+  if (!queueHostCreation) {
+    queueHostCreation = chrome.offscreen
+      .createDocument({
+        url: "queue-host.html",
+        reasons: ["BLOBS"],
+        justification: "Decode model files and create download blobs while the popup is closed.",
+      })
+      .finally(() => {
+        queueHostCreation = null;
+      });
+  }
+  await queueHostCreation;
+}
+
+async function callQueueHost(item) {
+  await ensureQueueHost();
+  let lastError;
+  for (let attempt = 0; attempt < 30; attempt++) {
+    try {
+      const response = await chrome.runtime.sendMessage({ type: "queue-host-run", item });
+      if (!response) throw new Error("Background export did not respond.");
+      if (!response.ok) {
+        if (response.permissionOrigin) item.entry.requiredOrigin = response.permissionOrigin;
+        throw Object.assign(new Error(response.error || "Export failed."), { replied: true });
+      }
+      return response;
+    } catch (error) {
+      if (
+        error.replied ||
+        !/receiving end does not exist|could not establish connection/i.test(error.message || "")
+      )
+        throw error;
+      lastError = error;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  }
+  throw new Error("The background exporter did not start.", { cause: lastError });
+}
+
+const backgroundQueue = globalThis.MeshportExportQueue.createExportQueue({
+  run: async (item, { setDetail }) => {
+    const used = new Set(
+      backgroundQueue
+        .snapshot()
+        .items.filter((other) => other.id !== item.id && other.baseName)
+        .map((other) => other.baseName.toLowerCase()),
+    );
+    item.baseName ||= globalThis.MeshportExportQueue.nextUniqueName(
+      used,
+      String(item.name || "model")
+        // eslint-disable-next-line no-control-regex -- Remove invalid filename characters.
+        .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_")
+        .replace(/[. ]+$/g, "") || "model",
+    );
+    queueProgress.set(item.id, setDetail);
+    try {
+      const result = await callQueueHost(item);
+      item.savedAs = result.fileName;
+      item.format = result.format;
+      delete item.entry.requiredOrigin;
+    } finally {
+      queueProgress.delete(item.id);
+    }
+  },
+  persist: queueStore,
+  onChange: () => {
+    chrome.runtime
+      .sendMessage({ type: "queue-update", snapshot: backgroundQueue.snapshot() })
+      .catch(() => {});
+  },
+});
+
+const queueBoot = chrome.storage.session
+  .get(EXPORT_QUEUE_KEY)
+  .then((stored) => {
+    backgroundQueue.restore(stored[EXPORT_QUEUE_KEY]);
+  })
+  .catch((error) => console.error("Queue restore failed", error));
+
+async function resolveBackgroundModel(platform, projectId, fresh) {
+  const patterns =
+    platform === "meshy"
+      ? ["*://meshy.ai/*", "*://*.meshy.ai/*"]
+      : ["*://tripo3d.ai/*", "*://*.tripo3d.ai/*", "*://tripo3d.com/*", "*://*.tripo3d.com/*"];
+  const tabs = await chrome.tabs.query({ url: patterns });
+  const ordered = [...tabs].sort((a, b) => Number(Boolean(b.active)) - Number(Boolean(a.active)));
+  let lastError = "";
+  for (const tab of ordered) {
+    try {
+      const response = await chrome.tabs.sendMessage(
+        tab.id,
+        platform === "meshy"
+          ? { type: "get-meshy-url", taskId: projectId, fresh: Boolean(fresh) }
+          : { type: "resolve-tripo-project", projectId },
+      );
+      if (response?.ok && response.url) return { ok: true, url: response.url };
+      if (response?.error) lastError = response.error;
+    } catch {
+      // Try the next open workspace.
+    }
+  }
+  throw new Error(
+    lastError || `Open the ${platform === "meshy" ? "Meshy" : "Tripo"} workspace and rescan.`,
+  );
+}
+
+async function saveQueueBlob(url, filename, askSave) {
+  if (!url.startsWith(`blob:${chrome.runtime.getURL("")}`))
+    throw new Error("Invalid temporary download.");
+  const id = await chrome.downloads.download({
+    url,
+    filename,
+    conflictAction: "uniquify",
+    saveAs: askSave,
+  });
+  return new Promise((resolve, reject) => {
+    let finished = false;
+    const timer = setTimeout(
+      () => finish(new Error("The browser download timed out.")),
+      10 * 60 * 1000,
+    );
+    function finish(error) {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      chrome.downloads.onChanged.removeListener(onChanged);
+      if (error) reject(error);
+      else resolve();
+    }
+    function onChanged(delta) {
+      if (delta.id !== id) return;
+      if (delta.state?.current === "complete") finish();
+      if (delta.state?.current === "interrupted")
+        finish(new Error(`Download interrupted: ${delta.error?.current || "browser error"}.`));
+    }
+    chrome.downloads.onChanged.addListener(onChanged);
+    chrome.downloads
+      .search({ id })
+      .then((matches) => {
+        if (matches[0]?.state === "complete") finish();
+        else if (matches[0]?.state === "interrupted")
+          finish(new Error(`Download interrupted: ${matches[0].error || "browser error"}.`));
+      })
+      .catch(finish);
+  });
+}
+
+chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (sender.id !== chrome.runtime.id || !sender.url?.startsWith(chrome.runtime.getURL(""))) return;
+  if (message?.type === "queue-heartbeat") {
+    respond({ ok: true });
+    return;
+  }
+  if (message?.type === "queue-progress") {
+    queueProgress.get(message.id)?.(message.detail);
+    respond({ ok: true });
+    return;
+  }
+  if (message?.type === "queue-command") {
+    queueBoot
+      .then(async () => {
+        const { action } = message;
+        let value;
+        if (action === "snapshot") value = backgroundQueue.snapshot();
+        else if (action === "add") value = backgroundQueue.add(message.items);
+        else if (action === "add-and-start") {
+          value = backgroundQueue.add(message.items);
+          if (value) backgroundQueue.start();
+        } else if (action === "cancel") value = backgroundQueue.cancel(message.id);
+        else if (action === "retry") value = backgroundQueue.retry(message.id);
+        else if (action === "clear") value = backgroundQueue.clearFinished();
+        else if (action === "start") {
+          backgroundQueue.start();
+          value = true;
+        } else throw new Error("Unknown queue command.");
+        respond({ ok: true, value, snapshot: backgroundQueue.snapshot() });
+      })
+      .catch((error) => respond({ ok: false, error: error.message }));
+    return true;
+  }
+  if (message?.type === "queue-resolve-model") {
+    resolveBackgroundModel(message.platform, message.projectId, message.fresh)
+      .then(respond)
+      .catch((error) => respond({ ok: false, error: error.message }));
+    return true;
+  }
+  if (message?.type === "queue-check-origin") {
+    try {
+      const url = new URL(message.url);
+      if (url.protocol !== "https:" || url.username || url.password)
+        throw new Error("Invalid model origin.");
+      const origin = `${url.protocol}//${url.hostname}/*`;
+      chrome.permissions
+        .contains({ origins: [origin] })
+        .then((allowed) =>
+          respond(
+            allowed
+              ? { ok: true }
+              : {
+                  ok: false,
+                  permissionOrigin: origin,
+                  error: `Allow access to ${url.hostname} and retry.`,
+                },
+          ),
+        )
+        .catch((error) => respond({ ok: false, error: error.message }));
+    } catch (error) {
+      respond({ ok: false, error: error.message });
+    }
+    return true;
+  }
+  if (message?.type === "queue-save-blob") {
+    saveQueueBlob(message.url, message.filename, Boolean(message.askSave))
+      .then(() => respond({ ok: true }))
+      .catch((error) => respond({ ok: false, error: error.message }));
+    return true;
+  }
+});

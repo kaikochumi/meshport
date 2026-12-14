@@ -1183,9 +1183,15 @@ async function handleSandboxMessage(event) {
     event.source.postMessage({ type: "pong", id: data.id }, event.origin);
     return;
   }
-  if (!["convert", "inspect", "thumbnail", "preview"].includes(data.type)) return;
+  if (!["convert", "inspect", "thumbnail", "preview", "decode-meshy"].includes(data.type)) return;
 
   try {
+    if (data.type === "decode-meshy") {
+      const { decodeMeshy } = await import("./meshy-decoder.js");
+      const glb = await decodeMeshy(data.buffer);
+      event.source.postMessage({ id: data.id, ok: true, glb }, event.origin, [glb]);
+      return;
+    }
     const decodeOptions = { sourceKind: data.sourceKind, cache: data.type !== "thumbnail" };
     if (data.type === "thumbnail") {
       const glb = await decodeTripo(data.buffer, data.key, decodeOptions);

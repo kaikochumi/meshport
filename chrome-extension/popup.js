@@ -99,7 +99,6 @@ let scanToken = 0;
 const selectedKeys = new Set();
 let libraryQuery = "";
 let librarySort = "date";
-let batchNames = new Set();
 let queue = null;
 let queueReady = false;
 let previewSession = null;
@@ -435,7 +434,7 @@ async function generateThumbnail(entry, card, token, key) {
       // instead of decoding the whole GLB for a picture.
       if (!entry.previewUrl) return;
       const image = await fetch(entry.previewUrl, { credentials: "omit" });
-      if (!image.ok) return;
+      if (!image.ok) throw new Error("Preview request failed.");
       const blob = await image.blob();
       if (token !== scanToken || !card.isConnected) return;
       const dataUrl = await downscaleImage(blob);
@@ -466,8 +465,24 @@ async function generateThumbnail(entry, card, token, key) {
     saveThumbnailCache();
     updatePreviewCount();
     setThumbnail(card, response.thumbnail);
-  } catch {
-    // Keep the cube placeholder.
+  } catch (error) {
+    if (error.requiredOrigin) entry.requiredOrigin = error.requiredOrigin;
+    // Direct image loading can display a CDN preview without broad host access.
+    if (
+      entry.kind === "meshy" &&
+      /^https:\/\//i.test(entry.previewUrl || "") &&
+      token === scanToken &&
+      card.isConnected
+    ) {
+      const image = card.querySelector(".model-thumb img");
+      if (image) {
+        image.referrerPolicy = "no-referrer";
+        image.onload = () => {
+          if (token === scanToken && card.isConnected) card.classList.add("has-thumb");
+        };
+        image.src = entry.previewUrl;
+      }
+    }
   } finally {
     card.classList.remove("loading");
   }
@@ -633,6 +648,7 @@ function showView(name) {
   viewSettings.hidden = !isSettings;
   viewQueue.hidden = !isQueue;
   viewHistory.hidden = !isHistory;
+  document.getElementById("export-actions").hidden = isSettings || isQueue || isHistory;
   document.querySelector(".platforms").hidden = isSettings || isQueue || isHistory;
   viewToggle.title = isSettings ? "Back to export" : "Open settings";
   viewToggle.setAttribute("aria-label", viewToggle.title);
@@ -647,7 +663,7 @@ function showView(name) {
   }
   if (isQueue) renderQueue();
   if (isHistory) renderHistory();
-  document.querySelector("main").scrollTop = 0;
+  document.querySelector(".content-scroll").scrollTop = 0;
 }
 
 function scanPageForTripoLinks() {
@@ -1416,15 +1432,24 @@ async function askSandbox({ type, key, buffer, options, baseName }, timeout = 12
   });
 }
 
-async function fetchArrayBuffer(url, owner = "Tripo") {
+async function fetchArrayBuffer(url, owner = "Tripo", onProgress) {
   if (typeof url !== "string" || !/^https:\/\//i.test(url)) {
     throw new Error("Invalid download link. Expected an HTTPS URL.");
+  }
+  const origin = optionalOrigin(url);
+  if (origin && !(await chrome.permissions.contains({ origins: [origin] }))) {
+    throw Object.assign(new Error(`Allow access to ${new URL(url).hostname} and retry.`), {
+      requiredOrigin: origin,
+    });
   }
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 120000);
   let response;
   try {
-    response = await fetch(url, { credentials: "omit", signal: controller.signal });
+    response = await fetch(url, {
+      credentials: owner === "Meshy" ? "include" : "omit",
+      signal: controller.signal,
+    });
     if (!response.ok) {
       const message =
         response.status === 403
@@ -1432,38 +1457,7 @@ async function fetchArrayBuffer(url, owner = "Tripo") {
           : `Download failed: HTTP ${response.status} ${response.statusText}`.trim();
       throw Object.assign(new Error(message), { status: response.status });
     }
-    const declared = Number(response.headers.get("content-length"));
-    if (declared > MESHPORT_MAX_FILE_BYTES)
-      throw new Error("Model exceeds the 512 MB safety limit.");
-    if (!response.body) {
-      const buffer = await response.arrayBuffer();
-      if (buffer.byteLength > MESHPORT_MAX_FILE_BYTES)
-        throw new Error("Model exceeds the 512 MB safety limit.");
-      return buffer;
-    }
-    const reader = response.body.getReader();
-    const chunks = [];
-    let size = 0;
-    try {
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        size += value.byteLength;
-        if (size > MESHPORT_MAX_FILE_BYTES)
-          throw new Error("Model exceeds the 512 MB safety limit.");
-        chunks.push(value);
-      }
-    } finally {
-      await reader.cancel().catch(() => {});
-      reader.releaseLock();
-    }
-    const output = new Uint8Array(size);
-    let offset = 0;
-    for (const chunk of chunks) {
-      output.set(chunk, offset);
-      offset += chunk.byteLength;
-    }
-    return output.buffer;
+    return await globalThis.meshportReadResponse(response, MESHPORT_MAX_FILE_BYTES, onProgress);
   } catch (error) {
     if (error.status) throw error;
     // eslint-disable-next-line preserve-caught-error -- Preserve the existing user-facing error.
@@ -1476,7 +1470,7 @@ async function fetchArrayBuffer(url, owner = "Tripo") {
 }
 
 function isExpiredLinkError(error) {
-  return /expired|\b403\b/i.test(error?.message || "");
+  return /expired|\b(?:401|403)\b/i.test(error?.message || "");
 }
 
 function rememberModelLink(entry, url, at = Date.now()) {
@@ -1534,11 +1528,23 @@ async function ensureMeshyUrl(entry) {
 // Meshy signs its GLB links and the signature expires. When a download comes
 // back expired, ask the Meshy tab to re-read the library for that task first;
 // the status endpoint is a token-only fallback.
-async function fetchMeshyGlb(entry, allowRefresh = true) {
+async function fetchMeshyGlb(entry, allowRefresh = true, setDetail = () => {}) {
   await ensureMeshyUrl(entry);
   let bytes;
   try {
-    bytes = new Uint8Array(await fetchArrayBuffer(entry.url, "Meshy"));
+    let lastUpdate = 0;
+    bytes = new Uint8Array(
+      await fetchArrayBuffer(entry.url, "Meshy", (loaded, total) => {
+        const now = Date.now();
+        if (now - lastUpdate < 250 && loaded !== total) return;
+        lastUpdate = now;
+        setDetail(
+          total
+            ? `Downloading... ${Math.min(100, Math.floor((loaded / total) * 100))}%`
+            : `Downloading... ${formatBytes(loaded)}`,
+        );
+      }),
+    );
   } catch (error) {
     if (!allowRefresh || !isExpiredLinkError(error)) throw error;
     setStatus("Refreshing the Meshy link...", "busy");
@@ -1548,13 +1554,27 @@ async function fetchMeshyGlb(entry, allowRefresh = true) {
     if (!url) throw new Error("The Meshy link expired. Rescan the Meshy library, then retry.");
     adoptMeshyEntry(entry, url);
     try {
-      return await fetchMeshyGlb(entry, false);
-    } catch {
-      throw new Error("The Meshy link expired. Rescan the Meshy library, then retry.");
+      return await fetchMeshyGlb(entry, false, setDetail);
+    } catch (retryError) {
+      if (!isExpiredLinkError(retryError)) throw retryError;
+      throw new Error("The Meshy link expired. Open the model again, rescan, and retry.", {
+        cause: retryError,
+      });
     }
   }
   if (meshportModelKind(bytes) !== "glb") {
-    throw new Error("Meshy sent a file Meshport could not read as GLB.");
+    const path = new URL(entry.url).pathname;
+    if (!/\.meshy$/i.test(path) && !path.includes("/misc/cdn-models")) {
+      throw new Error("Meshy sent a file Meshport could not read as GLB.");
+    }
+    setDetail("Decoding Meshy model...");
+    const decoded = await askSandbox({ type: "decode-meshy", buffer: bytes.buffer });
+    bytes = new Uint8Array(decoded.glb);
+  }
+  try {
+    globalThis.meshportValidateGlb(bytes);
+  } catch (error) {
+    throw new Error(`The Meshy model is incomplete or invalid: ${error.message}`, { cause: error });
   }
   // Callers hand the result to the converter sandbox as a transfer, and only
   // an ArrayBuffer is transferable.
@@ -1638,6 +1658,10 @@ async function fetchEntryBuffer(entry) {
         stems: acceptedStems(entry),
       });
     } catch (error) {
+      if (error.requiredOrigin) {
+        entry.requiredOrigin = error.requiredOrigin;
+        throw error;
+      }
       lastError = error;
       const canRefresh =
         entry.projectId && !refreshedLink && [403, 404, 410].includes(error.status);
@@ -1677,15 +1701,27 @@ async function fetchEntryBuffer(entry) {
   });
 }
 
-async function saveOriginalModel(entry, baseName) {
+async function saveOriginalModel(entry, baseName, setDetail = () => {}) {
   let bytes;
   let ext;
   if (entry.kind === "meshy") {
-    bytes = new Uint8Array(await fetchMeshyGlb(entry));
+    bytes = new Uint8Array(await fetchMeshyGlb(entry, true, setDetail));
     ext = "glb";
   } else {
     const url = await resolveLibraryEntry(entry, true);
-    bytes = new Uint8Array(await fetchArrayBuffer(url));
+    let lastUpdate = 0;
+    bytes = new Uint8Array(
+      await fetchArrayBuffer(url, "Tripo", (loaded, total) => {
+        const now = Date.now();
+        if (now - lastUpdate < 250 && loaded !== total) return;
+        lastUpdate = now;
+        setDetail(
+          total
+            ? `Downloading... ${Math.min(100, Math.floor((loaded / total) * 100))}%`
+            : `Downloading... ${formatBytes(loaded)}`,
+        );
+      }),
+    );
     ext = meshportModelKind(bytes);
     if (!["fbx", "glb", "zip"].includes(ext)) {
       throw new Error("Tripo did not provide a readable model file. Try Export in Tripo Studio.");
@@ -1699,6 +1735,7 @@ async function saveOriginalModel(entry, baseName) {
         ? "model/gltf-binary"
         : "application/octet-stream";
   const fileName = `${baseName}.${ext}`;
+  setDetail("Saving file...");
   await downloadBlob(new Blob([bytes], { type: mimeType }), fileName);
   recordCompletedExport(entry, ext, fileName, bytes.byteLength);
   return { fileName, ext };
@@ -1777,6 +1814,11 @@ async function renderInteractivePreview(session, first = false) {
     if (session !== previewSession) return;
     previewStatus.textContent = error.message;
     previewStatus.hidden = false;
+    if (error.requiredOrigin) {
+      entry.requiredOrigin = error.requiredOrigin;
+      previewSession = null;
+      previewOpen.textContent = "Retry preview";
+    }
     if (!previewImage.naturalWidth) {
       previewImage.hidden = true;
       previewReset.hidden = true;
@@ -2142,13 +2184,29 @@ historyClear.addEventListener("click", () => {
   renderHistory();
 });
 
-previewOpen.addEventListener("click", () => {
+previewOpen.addEventListener("click", async () => {
   if (previewSession) {
     closePreview();
     return;
   }
-  if (!selectedEntry) return;
-  previewSession = { entry: selectedEntry, key: selectionKey, pending: false, scheduled: false };
+  const entry = selectedEntry;
+  if (!entry) return;
+  try {
+    if (!(await requestQueueOrigins([entry]))) {
+      previewPanel.hidden = false;
+      previewStatus.hidden = false;
+      previewStatus.textContent = "Access to the model host was not granted.";
+      return;
+    }
+    delete entry.requiredOrigin;
+  } catch (error) {
+    previewPanel.hidden = false;
+    previewStatus.hidden = false;
+    previewStatus.textContent = error.message;
+    return;
+  }
+  if (entry !== selectedEntry) return;
+  previewSession = { entry, key: selectionKey, pending: false, scheduled: false };
   previewPanel.hidden = false;
   previewOpen.textContent = "Close preview";
   previewImage.hidden = true;
@@ -2367,7 +2425,6 @@ selectClearButton.addEventListener("click", () => {
 // Batch export. The selection goes into a queue, and the queue drains one
 // model at a time; each item keeps its own status so one failure never hides
 // the rest of the batch.
-const QUEUE_STORAGE_KEY = "meshport/queue/v1";
 const QUEUE_STATUS_LABELS = {
   waiting: "Waiting",
   processing: "Exporting",
@@ -2383,28 +2440,6 @@ function selectedEntries() {
 // A Meshy model without a downloadable link cannot join the queue.
 function needsDownloadLink(entry) {
   return entry.kind === "captured" || (!entry.url && entry.kind === "meshy");
-}
-
-// The name is picked once per queue item, so retrying a failed download keeps
-// the same stem instead of growing a new suffix every attempt.
-function queuedBaseName(item) {
-  if (item.baseName) return item.baseName;
-  const fallback = item.entry ? baseNameFromEntry(item.entry) : "meshport-model";
-  item.baseName = MeshportExportQueue.nextUniqueName(
-    batchNames,
-    sanitizeBaseName(item.name, fallback),
-  );
-  return item.baseName;
-}
-
-async function runQueueItem(item, { setDetail }) {
-  const entry = item.entry;
-  if (!entry) throw new Error("This entry lost its model. Rescan and queue it again.");
-
-  setDetail("Downloading original file...");
-  const { fileName, ext } = await saveOriginalModel(entry, queuedBaseName(item));
-  item.savedAs = fileName;
-  item.format = ext;
 }
 
 function queueItemNode(item) {
@@ -2524,29 +2559,38 @@ function renderQueue() {
     queueRunning = snapshot.running;
     updateActionState();
   }
-
-  if (!snapshot.items.length) batchNames = new Set();
 }
 
-function saveQueueState(items) {
+function optionalOrigin(url) {
   try {
-    chrome.storage.session.set({ [QUEUE_STORAGE_KEY]: items }).catch(() => {});
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:") return "";
+    if (/(^|\.)(?:meshy\.ai|tripo3d\.ai|tripo3d\.com)$/i.test(parsed.hostname)) return "";
+    return `${parsed.protocol}//${parsed.hostname}/*`;
   } catch {
-    // Persistence is best effort.
+    return "";
   }
 }
 
-async function loadQueueState() {
-  try {
-    const stored = await chrome.storage.session.get(QUEUE_STORAGE_KEY);
-    const items = stored?.[QUEUE_STORAGE_KEY];
-    return Array.isArray(items) ? items : [];
-  } catch {
-    return [];
-  }
+async function requestQueueOrigins(entries) {
+  const origins = [
+    ...new Set(
+      entries.map((entry) => entry?.requiredOrigin || optionalOrigin(entry?.url)).filter(Boolean),
+    ),
+  ];
+  if (!origins.length) return true;
+  return chrome.permissions.request({ origins });
 }
 
-function exportSelection() {
+async function queueCommand(action, payload = {}) {
+  const response = await chrome.runtime.sendMessage({ type: "queue-command", action, ...payload });
+  if (!response?.ok) throw new Error(response?.error || "The export queue is unavailable.");
+  queueSnapshot = response.snapshot;
+  renderQueue();
+  return response.value;
+}
+
+async function exportSelection() {
   if (!queue || !queueReady) return;
   const selected = selectedEntries();
   if (!selected.length) {
@@ -2563,15 +2607,30 @@ function exportSelection() {
     return;
   }
 
-  const added = queue.add(
-    entries.map((entry) => ({
-      entry,
-      key: entryKey(entry),
-      name: entryTitle(entry),
-      platform: entry.kind === "meshy" ? "meshy" : "tripo",
-      format: "original",
-    })),
-  );
+  try {
+    if (!(await requestQueueOrigins(entries))) {
+      setStatus("Access to the model host was not granted.", "error");
+      return;
+    }
+  } catch (error) {
+    setStatus(`Error: ${error.message}`, "error");
+    return;
+  }
+  let added;
+  try {
+    added = await queue.add(
+      entries.map((entry) => ({
+        entry,
+        key: entryKey(entry),
+        name: entryTitle(entry),
+        platform: entry.kind === "meshy" ? "meshy" : "tripo",
+        format: "original",
+      })),
+    );
+  } catch (error) {
+    setStatus(`Error: ${error.message}`, "error");
+    return;
+  }
   if (!added) {
     setStatus("Those models are already queued.", "idle");
     showView("queue");
@@ -2586,25 +2645,37 @@ function exportSelection() {
     skipped ? "idle" : "ok",
   );
   showView("queue");
-  queue.start();
 }
 
 exportSelectedButton.addEventListener("click", exportSelection);
 
-queueList.addEventListener("click", (event) => {
+queueList.addEventListener("click", async (event) => {
   if (!queue) return;
   const action = event.target.closest("[data-action]");
   const row = event.target.closest(".queue-item");
   if (!action || !row) return;
-  if (action.dataset.action === "cancel") queue.cancel(row.dataset.id);
-  if (action.dataset.action === "retry") {
-    queue.retry(row.dataset.id);
-    queue.start();
+  try {
+    if (action.dataset.action === "cancel") await queue.cancel(row.dataset.id);
+    if (action.dataset.action === "retry") {
+      const item = queue.snapshot().items.find((candidate) => candidate.id === row.dataset.id);
+      if (item?.entry?.requiredOrigin && !(await requestQueueOrigins([item.entry]))) {
+        setStatus("Access to the model host was not granted.", "error");
+        return;
+      }
+      await queue.retry(row.dataset.id);
+      await queue.start();
+    }
+  } catch (error) {
+    setStatus(`Error: ${error.message}`, "error");
   }
 });
 
-queueResumeButton.addEventListener("click", () => queue?.start());
-queueClearButton.addEventListener("click", () => queue?.clearFinished());
+queueResumeButton.addEventListener("click", () =>
+  queue?.start().catch((error) => setStatus(`Error: ${error.message}`, "error")),
+);
+queueClearButton.addEventListener("click", () =>
+  queue?.clearFinished().catch((error) => setStatus(`Error: ${error.message}`, "error")),
+);
 queueToggle.addEventListener("click", () => {
   showView(viewQueue.hidden ? "queue" : "export");
 });
@@ -2613,6 +2684,17 @@ inspectButton.addEventListener("click", async () => {
   const entry = selectedEntry;
   if (!entry || inspectButton.disabled) return;
   const key = selectionKey;
+  try {
+    if (!(await requestQueueOrigins([entry]))) {
+      setStatus("Access to the model host was not granted.", "error");
+      return;
+    }
+    delete entry.requiredOrigin;
+  } catch (error) {
+    setStatus(`Error: ${error.message}`, "error");
+    return;
+  }
+  if (selectionKey !== key) return;
   setBusy(true, "Reading model...");
   try {
     const buffer = await fetchEntryBuffer(entry);
@@ -2627,6 +2709,7 @@ inspectButton.addEventListener("click", async () => {
     }
     setStatus(describeStats(response.stats), "ok");
   } catch (error) {
+    if (error.requiredOrigin) entry.requiredOrigin = error.requiredOrigin;
     if (selectionKey === key) setStatus(`Error: ${error.message}`, "error");
   } finally {
     if (selectionKey !== key) setStatus("Ready.");
@@ -2638,11 +2721,24 @@ convertButton.addEventListener("click", async () => {
   const entry = selectedEntry;
   if (!entry || convertButton.disabled) return;
   const baseName = currentBaseName(entry);
+  try {
+    if (!(await requestQueueOrigins([entry]))) {
+      setStatus("Access to the model host was not granted.", "error");
+      return;
+    }
+    delete entry.requiredOrigin;
+  } catch (error) {
+    setStatus(`Error: ${error.message}`, "error");
+    return;
+  }
   setBusy(true, "Downloading original file...");
   try {
-    const { fileName } = await saveOriginalModel(entry, baseName);
+    const { fileName } = await saveOriginalModel(entry, baseName, (detail) =>
+      setStatus(detail, "busy"),
+    );
     setStatus(`${fileName} saved.`, "ok");
   } catch (error) {
+    if (error.requiredOrigin) entry.requiredOrigin = error.requiredOrigin;
     logDownload("error", { message: error.message });
     setStatus(`Error: ${error.message}`, "error");
   } finally {
@@ -2653,27 +2749,31 @@ convertButton.addEventListener("click", async () => {
 syncSettingsUi();
 versionEl.textContent = installedVersion;
 
-// The queue restores before the first render so an interrupted batch reads
-// honestly: items that were mid-flight come back as failed, not completed.
-queue = MeshportExportQueue.createExportQueue({
-  run: runQueueItem,
-  persist: saveQueueState,
-  onChange: renderQueue,
-});
-loadQueueState().then((stored) => {
-  queue.restore(stored);
-  // Restored items keep the name they already used, so new exports must not
-  // hand the same stem to a second model.
-  batchNames = new Set(
-    queue
-      .snapshot()
-      .items.map((item) => String(item.baseName || "").toLowerCase())
-      .filter(Boolean),
-  );
+// The queue is owned by the service worker, independent of this popup.
+let queueSnapshot = {
+  items: [],
+  running: false,
+  summary: { total: 0, waiting: 0, processing: 0, completed: 0, failed: 0, cancelled: 0, done: 0 },
+};
+queue = {
+  snapshot: () => queueSnapshot,
+  add: (items) => queueCommand("add-and-start", { items }),
+  cancel: (id) => queueCommand("cancel", { id }),
+  retry: (id) => queueCommand("retry", { id }),
+  clearFinished: () => queueCommand("clear"),
+  start: () => queueCommand("start"),
+};
+chrome.runtime.onMessage.addListener((message) => {
+  if (message?.type !== "queue-update" || !message.snapshot) return;
+  queueSnapshot = message.snapshot;
   renderQueue();
-  queueReady = true;
-  updateSelectionUi();
 });
+queueCommand("snapshot")
+  .then(() => {
+    queueReady = true;
+    updateSelectionUi();
+  })
+  .catch((error) => setStatus(`Error: ${error.message}`, "error"));
 
 showView("export");
 renderPlatformView();

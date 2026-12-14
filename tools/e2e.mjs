@@ -1,3 +1,4 @@
+/* global backgroundQueue */
 // Drives a real browser through both platforms: the Tripo library, the
 // Meshy library scan, the platform round trip, a Meshy batch of models that
 // were never opened, and a queued batch of Tripo models with search,
@@ -201,6 +202,49 @@ const target = await browser.waitForTarget(
   { timeout: 20000 },
 );
 const extensionId = new URL(target.url()).host;
+const queueWorker = await target.worker();
+await queueWorker.evaluate(() =>
+  chrome.offscreen.createDocument({
+    url: "queue-host.html",
+    reasons: ["BLOBS"],
+    justification: "Exercise background export with simulated models.",
+  }),
+);
+const queueTarget = await browser.waitForTarget((item) => item.url().endsWith("/queue-host.html"), {
+  timeout: 20000,
+});
+const queueCdp = await queueTarget.createCDPSession();
+await queueCdp.send("Fetch.enable", {
+  patterns: [
+    { urlPattern: "https://assets.meshy.ai/*" },
+    { urlPattern: "https://tripo-data.rg1.data.tripo3d.com/*" },
+  ],
+});
+queueCdp.on("Fetch.requestPaused", async ({ requestId, request }) => {
+  const url = request.url;
+  let body = FIXTURE_GLB;
+  let contentType = "model/gltf-binary";
+  let responseCode = 200;
+  if (/\.zip(?:[?#]|$)/i.test(url)) {
+    body = FIXTURE_ZIP;
+    contentType = "application/zip";
+  } else if (/\.fbx(?:[?#]|$)/i.test(url)) {
+    body = FIXTURE_FBX;
+    contentType = "application/octet-stream";
+  } else if (/tripo-data/i.test(url) && tripoGlbUnavailable) {
+    responseCode = 404;
+    body = Buffer.alloc(0);
+  }
+  await queueCdp.send("Fetch.fulfillRequest", {
+    requestId,
+    responseCode,
+    responseHeaders: [
+      { name: "content-type", value: contentType },
+      { name: "content-length", value: String(body.length) },
+    ],
+    body: body.toString("base64"),
+  });
+});
 
 const tripoPage = await browser.newPage();
 await tripoPage.setRequestInterception(true);
@@ -413,7 +457,7 @@ await checkRelease("rate-limit", "GitHub update limit reached", true);
 await checkRelease(`v${installedVersion}`, "Meshport is up to date", false);
 await shot("01-tripo-list");
 await page.evaluate(() => {
-  const main = document.querySelector("main");
+  const main = document.querySelector(".content-scroll");
   const previous = main.style.scrollBehavior;
   main.style.scrollBehavior = "auto";
   main.scrollTop = main.scrollHeight;
@@ -421,7 +465,7 @@ await page.evaluate(() => {
 });
 await shot("01b-tripo-bottom");
 await page.evaluate(() => {
-  const main = document.querySelector("main");
+  const main = document.querySelector(".content-scroll");
   const previous = main.style.scrollBehavior;
   main.style.scrollBehavior = "auto";
   main.scrollTop = 0;
@@ -593,12 +637,12 @@ const meshyPill = await page.evaluate(
 const tripoPillIdle = await page.evaluate(
   () => getComputedStyle(document.getElementById("platform-tripo")).color,
 );
-if (meshyPill !== "rgb(177, 140, 255)") problems.push(`meshy pill color ${meshyPill}`);
-if (tripoPillIdle !== "rgb(160, 174, 195)") problems.push(`idle tripo pill color ${tripoPillIdle}`);
+if (meshyPill !== "rgb(190, 155, 255)") problems.push(`meshy pill color ${meshyPill}`);
+if (tripoPillIdle !== "rgb(158, 171, 186)") problems.push(`idle tripo pill color ${tripoPillIdle}`);
 const convertOnMeshy = await page.evaluate(
-  () => getComputedStyle(document.getElementById("convert")).backgroundColor,
+  () => getComputedStyle(document.getElementById("convert")).backgroundImage,
 );
-if (convertOnMeshy !== "rgb(177, 140, 255)")
+if (!convertOnMeshy.includes("gradient"))
   problems.push(`convert button on meshy ${convertOnMeshy}`);
 
 await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
@@ -627,12 +671,12 @@ if (!stillPicked) problems.push("selection not restored");
 const tripoPillActive = await page.evaluate(
   () => getComputedStyle(document.getElementById("platform-tripo")).color,
 );
-if (tripoPillActive !== "rgb(201, 247, 90)")
+if (tripoPillActive !== "rgb(200, 243, 104)")
   problems.push(`active tripo pill color ${tripoPillActive}`);
 const convertOnTripo = await page.evaluate(
-  () => getComputedStyle(document.getElementById("convert")).backgroundColor,
+  () => getComputedStyle(document.getElementById("convert")).backgroundImage,
 );
-if (convertOnTripo !== "rgb(201, 247, 90)")
+if (!convertOnTripo.includes("gradient"))
   problems.push(`convert button on tripo ${convertOnTripo}`);
 if ((await page.evaluate(() => document.body.dataset.platform)) !== "tripo") {
   problems.push("body dataset not tripo");
@@ -1036,6 +1080,11 @@ await page.evaluate(async () => {
     ],
   });
 });
+await queueWorker.evaluate(async () =>
+  backgroundQueue.restore(
+    (await chrome.storage.session.get("meshport/queue/v1"))["meshport/queue/v1"],
+  ),
+);
 await page.reload({ waitUntil: "load" });
 await waitCards();
 await page.click("#view-queue-toggle");
@@ -1056,7 +1105,7 @@ console.log("restored queue:", restoredQueue);
 const interrupted = restoredQueue.items.find((item) => item.name === "Interrupted Export");
 const finished = restoredQueue.items.find((item) => item.name === "Finished Export");
 if (interrupted?.status !== "failed") problems.push(`interrupted status ${interrupted?.status}`);
-if (!interrupted?.detail.includes("popup closed"))
+if (!interrupted?.detail.includes("background export stopped"))
   problems.push(`interrupted detail ${interrupted?.detail}`);
 if (finished?.status !== "completed") problems.push(`finished status ${finished?.status}`);
 if (restoredQueue.badgeHidden) problems.push("failed item did not keep the badge visible");
@@ -1324,13 +1373,18 @@ await page.evaluate(async () => {
     png: false,
   });
   await chrome.storage.session.set({
-    [QUEUE_STORAGE_KEY]: [
+    ["meshport/queue/v1"]: [
       makeItem("audit-cancel", "waiting"),
       makeItem("audit-resume", "waiting"),
       makeItem("audit-retry", "failed"),
     ],
   });
 });
+await queueWorker.evaluate(async () =>
+  backgroundQueue.restore(
+    (await chrome.storage.session.get("meshport/queue/v1"))["meshport/queue/v1"],
+  ),
+);
 await page.reload({ waitUntil: "load" });
 await waitMeshyCard();
 await page.evaluate(() => document.getElementById("view-queue-toggle").click());
