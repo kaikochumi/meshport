@@ -2,7 +2,7 @@
 
 All notable changes to Meshport are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## [1.2.1] - 2026-12-14
 
 ### Added
 
@@ -155,6 +155,7 @@ All notable changes to Meshport are documented here. The format follows [Keep a 
 - Content-verified downloads: every GLB is probed for the ids Tripo embeds inside the file, so a preview of another asset never wins.
 - Settings tab with a download subfolder, an ask-where-to-save switch, and a default format.
 
+[1.2.1]: https://github.com/kaikochumi/meshport/compare/v1.2.0...v1.2.1
 [0.6.0]: https://github.com/kaikochumi/meshport/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/kaikochumi/meshport/releases/tag/v0.5.0
 [0.4.0]: https://github.com/kaikochumi/meshport/releases/tag/v0.4.0

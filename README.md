@@ -5,8 +5,8 @@
   <p>Browse, preview, and download models from Tripo Studio and Meshy.</p>
 
   <p>
-    <a href="https://github.com/kaikochumi/meshport/releases/download/v1.2.0/meshport-v1.2.0.zip">
-      <img src="docs/download.svg" alt="Download Meshport v1.2.0 (ZIP)" width="330" height="82">
+    <a href="https://github.com/kaikochumi/meshport/releases/download/v1.2.1/meshport-v1.2.1.zip">
+      <img src="docs/download.svg" alt="Download Meshport v1.2.1 (ZIP)" width="330" height="82">
     </a>
   </p>
 
@@ -14,7 +14,7 @@
 
   <p>
     <a href="https://github.com/kaikochumi/meshport/releases/latest">Release notes</a> ·
-    <a href="https://github.com/kaikochumi/meshport/releases/download/v1.2.0/meshport-v1.2.0.sha256">SHA-256</a> ·
+    <a href="https://github.com/kaikochumi/meshport/releases/download/v1.2.1/meshport-v1.2.1.sha256">SHA-256</a> ·
     <a href="#installation">Installation</a> ·
     <a href="#usage">Usage</a> ·
     <a href="#troubleshooting">Help</a>
@@ -29,7 +29,7 @@ Meshport brings your Tripo Studio and Meshy libraries into one compact workspace
   <img src="docs/popup.png" alt="Meshport's refreshed library interface" width="380">
 </p>
 
-> **New in the current development version:** the improvements below are available in this repository's source. The latest published release is still v1.2.0.
+> **New in v1.2.1:** Meshy Local Decode, background batch downloads, and a refreshed interface.
 
 ## Meshy Local Decode
 
@@ -47,9 +47,9 @@ The model bytes stay in your browser for decoding. Meshport validates the result
 
 ## What's new
 
-The development update introduces Meshy Local Decode, a background batch queue, narrower host permissions, model identity checks, and a redesigned popup. It also improves download progress, GLB validation, and local regression tests.
+Version 1.2.1 introduces Meshy Local Decode, a background batch queue, narrower host permissions, model identity checks, and a redesigned popup. It also improves download progress, GLB validation, and local regression tests.
 
-The [v1.2.0 release notes](https://github.com/kaikochumi/meshport/releases/tag/v1.2.0) describe the latest published release. See the [changelog](CHANGELOG.md) for the current development changes.
+Read the [v1.2.1 release notes](https://github.com/kaikochumi/meshport/releases/tag/v1.2.1) or browse the [changelog](CHANGELOG.md).
 
 ## See it in action
 
@@ -68,9 +68,7 @@ Recordings use sample models in the test environment and may show an earlier ver
 
 ## Installation
 
-The current source includes the development changes above. To try them before a new release, download or clone this repository and load its `chrome-extension` folder as an unpacked extension. The ZIP linked below is the published v1.2.0 release and does not include the unreleased changes.
-
-1. [Download Meshport v1.2.0 (ZIP)](https://github.com/kaikochumi/meshport/releases/download/v1.2.0/meshport-v1.2.0.zip) and extract it to a permanent folder.
+1. [Download Meshport v1.2.1 (ZIP)](https://github.com/kaikochumi/meshport/releases/download/v1.2.1/meshport-v1.2.1.zip) and extract it to a permanent folder.
 2. Open `chrome://extensions` or `edge://extensions` in your browser.
 3. Turn on **Developer mode** and click **Load unpacked**.
 4. Select the extracted `chrome-extension` folder (the one containing `manifest.json`).

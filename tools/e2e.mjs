@@ -631,6 +631,12 @@ await shot("03-meshy-list");
 if ((await page.evaluate(() => document.body.dataset.platform)) !== "meshy") {
   problems.push("body dataset not meshy");
 }
+await page.waitForFunction(
+  () =>
+    getComputedStyle(document.getElementById("platform-meshy")).color === "rgb(190, 155, 255)" &&
+    getComputedStyle(document.getElementById("platform-tripo")).color === "rgb(158, 171, 186)",
+  { timeout: 5000 },
+);
 const meshyPill = await page.evaluate(
   () => getComputedStyle(document.getElementById("platform-meshy")).color,
 );

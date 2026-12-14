@@ -33,6 +33,9 @@ jobs:
           notes = (
               f"Meshport {version} for Chrome and Microsoft Edge. Export models "
               "from Tripo Studio and Meshy using your browser session.\n\n"
+              "## Meshy Local Decode\n\n"
+              "Meshport can detect a model loaded in the Meshy viewer and decode "
+              "its `.meshy` file to GLB locally in the browser using WebAssembly.\n\n"
               f"## Changes\n\n{match.group(1).strip()}\n\n"
               "## Install or update\n\n"
               f"1. Download `meshport-{tag}.zip` from the assets below and extract it.\n"
@@ -42,7 +45,7 @@ jobs:
               "To update an existing installation, replace the extension folder "
               "and click **Reload** on the extensions page. Reload your Tripo "
               "and Meshy tabs afterwards.\n\n"
-              "Download saves the original file provided by Tripo Studio or Meshy.\n"
+              "Tripo downloads preserve the supplied format; Meshy viewer assets decode locally to GLB.\n"
           )
           Path("release-notes.md").write_text(notes, encoding="utf-8")
           PY

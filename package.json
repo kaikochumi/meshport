@@ -1,6 +1,6 @@
 {
   "name": "meshport",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "type": "module",
   "description": "Browse, preview, and download Tripo and Meshy 3D models with local decoding and background batches.",
