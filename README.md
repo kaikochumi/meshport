@@ -17,7 +17,7 @@
     <a href="https://github.com/kaikochumi/meshport/releases/download/v1.2.1/meshport-v1.2.1.sha256">SHA-256</a> ·
     <a href="#installation">Installation</a> ·
     <a href="#usage">Usage</a> ·
-    <a href="#troubleshooting">Help</a>
+    <a href="#troubleshooting">Help</a> · <a href="#supported-formats">Formats</a> · <a href="#privacy">Privacy</a>
   </p>
 </div>
 
